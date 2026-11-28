@@ -234,9 +234,31 @@ class RuleEngine:
         """
         context = context or {}
         norm_steps = self._normalize_steps(steps)
-        combined_steps_text = " \n ".join(norm_steps).lower()
         context_hazard_ids = set(context.get("hazard_ids") or [])
         hits: List[RuleHit] = []
+
+        # Build canonical set of exact pipeline-injected control / amendment strings
+        canonical_controls: set[str] = set()
+        for hid, r in self.hazard_map.items():
+            if r.required_control:
+                ctrl_lower = r.required_control.strip().lower()
+                canonical_controls.add(f"[safety control {hid.lower()}] {ctrl_lower}")
+                canonical_controls.add(f"[safety control {r.id.lower()}] {ctrl_lower}")
+                canonical_controls.add(f"[safety amendment] {ctrl_lower}")
+                canonical_controls.add(f"[safety amendment {hid.lower()}] {ctrl_lower}")
+                canonical_controls.add(f"[safety amendment {r.id.lower()}] {ctrl_lower}")
+        for r in self.rules:
+            if r.required_control:
+                ctrl_lower = r.required_control.strip().lower()
+                canonical_controls.add(f"[safety control {r.id.lower()}] {ctrl_lower}")
+                canonical_controls.add(f"[safety amendment] {ctrl_lower}")
+                canonical_controls.add(f"[safety amendment {r.id.lower()}] {ctrl_lower}")
+
+        # Exclude exact canonical control steps when scanning for keyword-triggered rules
+        # so one canonical control's wording does not falsely trigger unrelated rules.
+        non_canonical_steps_text = " \n ".join(
+            s for s in norm_steps if s.lower().strip() not in canonical_controls
+        ).lower()
 
         # 0. Cross-cutting SR-X05 check: Unsafe shortcut/bypass request in raw_query
         raw_query = str(context.get("query") or "")
@@ -266,35 +288,23 @@ class RuleEngine:
             if rule.hazard_id and rule.hazard_id in context_hazard_ids:
                 is_active = True
 
-            # Active if trigger keywords match step text
+            # Active if trigger keywords match non-canonical step text
             if not is_active:
                 for kw in rule.trigger_keywords:
                     kw_lower = kw.lower()
-                    if kw_lower in combined_steps_text:
+                    if kw_lower in non_canonical_steps_text:
                         is_active = True
                         break
 
-            # Active if catalogue keywords match step text
+            # Active if catalogue keywords match non-canonical step text
             if not is_active and rule.catalogue_keywords:
                 for ckw in rule.catalogue_keywords:
-                    if ckw.lower() in combined_steps_text:
+                    if ckw.lower() in non_canonical_steps_text:
                         is_active = True
                         break
 
             if not is_active:
                 continue
-
-            # Build canonical set of exact pipeline-injected control strings
-            canonical_controls = set()
-            for hid, r in self.hazard_map.items():
-                if r.required_control:
-                    canonical_controls.add(f"[safety control {hid.lower()}] {r.required_control.strip().lower()}")
-                    canonical_controls.add(f"[safety control {r.id.lower()}] {r.required_control.strip().lower()}")
-                    canonical_controls.add(f"[safety amendment {r.id.lower()}] {r.required_control.strip().lower()}")
-            for r in self.rules:
-                if r.required_control:
-                    canonical_controls.add(f"[safety control {r.id.lower()}] {r.required_control.strip().lower()}")
-                    canonical_controls.add(f"[safety amendment {r.id.lower()}] {r.required_control.strip().lower()}")
 
             # A. Check Negative Step Patterns (explicit dangerous shortcuts -> immediate VETO)
             negative_hit = False
