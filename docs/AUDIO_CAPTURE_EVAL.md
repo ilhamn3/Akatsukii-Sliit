@@ -110,6 +110,14 @@ threshold must be rechecked on real recordings before it is trusted. The flag ma
 steady background noise; it says nothing about intelligibility, which WER showed was not
 hurt at 15 dB.
 
+## Limitation: thresholds set on synthetic data
+
+All review thresholds in the ingestion path were chosen on **synthetic data only** and must
+be rechecked on real recordings before they are trusted: Agent 1's background-noise flag
+**40 dB** (computer-voice clips with digital silence), Agent 3's confidence review threshold
+**0.75** and duplicate cosine **0.55** (docs/VALIDATION_REVIEW.md). The project has no real
+recordings, so this recalibration is out of scope here (agreed with Ilham, 28 Nov 2026).
+
 ## What this does not show
 
 - Real recordings: the voices are synthetic and very clear.
