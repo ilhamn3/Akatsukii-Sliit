@@ -345,6 +345,15 @@ other-fault matches here. It does not judge whether a grounded value is correct,
 confidence score tracks completeness rather than correctness. That is why every draft
 still goes to a human.
 
+## Limitation: thresholds set on synthetic data
+
+The review thresholds were chosen on **synthetic data only** and must be rechecked on real
+recordings before they are trusted: confidence review threshold **0.75** (development
+default), duplicate cosine **0.55** (dev split of synthetic drafts), and Agent 1's
+background-noise flag **40 dB** (synthetic computer-voice clips; see
+docs/AUDIO_CAPTURE_EVAL.md). The project has no real recordings, so this recalibration is
+out of scope here (agreed with Ilham, 28 Nov 2026).
+
 ## Pending
 
 - Review of the page fixes. The UI is connected to this API (#32); the fixes above

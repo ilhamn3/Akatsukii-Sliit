@@ -332,3 +332,58 @@ def test_scoring_uses_the_last_row_per_episode(data):
     report, rows = km.score_predictions(failed_first, data, system="a")
     assert report["episodes"] == ids and len(rows) == 2 and report["failed_episodes"] == []
     assert report["primary"]["micro"]["f1"] == 1.0
+
+
+# --- 3.3 preparation: a Gemini run must resume safely and never mix models (28 Nov) ---
+
+def test_retry_hint_is_read_from_gemini_messages_too():
+    assert km.retry_after_seconds("429 RESOURCE_EXHAUSTED. Please retry in 41.2s.") == pytest.approx(46.2)
+    assert km.retry_after_seconds("{'@type': 'RetryInfo', 'retryDelay': '41s'}") == pytest.approx(46.0)
+    assert km.retry_after_seconds("Please try again in 20m0.96s.") == pytest.approx(1205.96)  # Groq unchanged.
+
+
+def test_daily_quota_stops_at_once_and_resumes_after_reset(tmp_path, data):
+    from project.core.llm import DailyQuotaExhaustedError
+    ids = km.select_episodes(data, "dev")[:2]
+    client = Mock()
+    client.model_name = "gemini:test-model"
+    client.last_token_count = None
+    client.generate_structured.side_effect = DailyQuotaExhaustedError(
+        "429 RESOURCE_EXHAUSTED: GenerateRequestsPerDayPerProjectPerModel-FreeTier")
+    waits = []
+    path = tmp_path / "p.jsonl"
+    with pytest.raises(km.ProviderRateLimitError, match="Daily quota exhausted"):
+        km.run_extraction(ids, data, path, client=client, max_wait_seconds=3600, sleep=waits.append)
+    assert waits == [] and client.generate_structured.call_count == 1  # No waiting, no further calls.
+    [row] = [json.loads(l) for l in path.read_text().splitlines()]
+    assert row["episode_id"] == ids[0] and row["failure_kind"] == "provider"
+
+
+def test_resuming_refuses_a_file_holding_another_models_rows(tmp_path, data):
+    path = tmp_path / "predictions_eval_extraction_v5.jsonl"
+    path.write_text(json.dumps({"episode_id": "EP-0002", "model": "openai/gpt-oss-120b", "error": None,
+                                "prediction": {}, "draft": None}) + "\n", encoding="utf-8")
+    client = scripted_client(data)
+    client.model_name = "gemini:gemini-3.5-flash-lite"
+    with pytest.raises(ValueError, match="separate --output-dir"):
+        km.run_extraction(["EP-0002"], data, path, client=client)
+    assert client.generate_structured.call_count == 0
+
+
+def test_run_records_llm_settings_and_never_reads_the_test_split(monkeypatch, tmp_path, data):
+    from pathlib import Path as P
+    opened = []
+    real_read, real_open = P.read_text, P.open
+    monkeypatch.setattr(P, "read_text", lambda self, *a, **k: opened.append(str(self)) or real_read(self, *a, **k))
+    monkeypatch.setattr(P, "open", lambda self, *a, **k: opened.append(str(self)) or real_open(self, *a, **k))
+    client = scripted_client(data)
+    client.temperature = 0.0
+    monkeypatch.setattr("project.core.llm.get_llm_client", lambda: client)
+    monkeypatch.setenv("GEMINI_THINKING", "minimal")
+    assert km.main(["run", "--episodes", "EP-0002", "--output-dir", str(tmp_path), "--rpm", "10"]) == 0
+    from project.core.llm import set_global_rpm
+    set_global_rpm(None)  # Do not leave the shared limiter throttled for other tests.
+    report = json.loads((tmp_path / "extraction_metrics_custom_extraction_v5.json").read_text())
+    assert report["llm_settings"] == {"provider": report["llm_settings"]["provider"], "model": "test-scripted-client",
+                                      "temperature": 0.0, "gemini_thinking": "minimal", "rpm": 10.0}
+    assert opened and not [p for p in opened if "test_set" in p.replace("\\", "/")]

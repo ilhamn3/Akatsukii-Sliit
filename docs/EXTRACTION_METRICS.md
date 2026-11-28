@@ -319,6 +319,64 @@ Each episode costs roughly 3k tokens. Groq's free tier allows 200k tokens per da
 dev (12) and eval (50) runs may need separate days, or the team's agreed provider
 account.
 
+## Planned: eval split on the team model (subtask 3.3, 30 Nov - 6 Dec 2026)
+
+Ilham's #23 review asked for the eval split to be re-run on the team's final model. Agreed
+plan (28 Nov): after the MVP submission, on a fresh Gemini quota day (free tier, 500
+requests/day, resets at 13:30 Sri Lanka time), about 50 calls (one per episode, plus A2's
+corrective retry when an output is invalid). Same settings as the benchmark. Subtask 3.3
+stays at 90% until this run is committed.
+
+**Rules, fixed before the run:**
+- Prompt `extraction_v5` (the default), unchanged. The F1 is reported whatever it is,
+  including if it is lower than the Groq v5 result (0.897).
+- No prompt changes after seeing the Gemini result. Any change becomes a labelled
+  `extraction_v6`, developed on the **dev** split only.
+- The eval split is the 50 seeded narratives (`select_episodes(..., "eval")`). The runner
+  never reads `project/data/test_set/` (the frozen benchmark test split); a test checks this.
+
+**Setup** (same terminal; copy the Gemini key first, then *type* the key line):
+
+```powershell
+. .\scripts\Activate-FactoryMemory.ps1
+$env:LLM_PROVIDER = 'gemini'
+$env:GEMINI_MODEL = 'gemini-3.5-flash-lite'
+$env:GEMINI_THINKING = 'minimal'
+$env:TEMPERATURE = '0'
+$env:GEMINI_API_KEY = (Get-Clipboard -Raw).Trim()
+```
+
+**1. Smoke check (1 call, dev episode, its own folder):**
+
+```powershell
+python -m project.evaluation.extraction_metrics run --episodes EP-0001 --output-dir logs/extraction_eval_gemini_smoke
+```
+
+**2. The eval run (about 50 calls):**
+
+```powershell
+python -m project.evaluation.extraction_metrics run --split eval --output-dir logs/extraction_eval_gemini --retry-errors --wait-on-rate-limit 120 --rpm 10
+```
+
+How it stays safe:
+- **Separate folder.** `logs/extraction_eval_gemini` keeps the Gemini rows apart from the
+  Groq v5 run. The runner also refuses to resume a file holding another model's
+  successful rows, so the two can never be mixed.
+- **Per-minute limit.** `--rpm 10` spaces the calls through the shared client limiter. If a
+  per-minute 429 still happens, the runner waits as Gemini suggests ("retry in 41s" or
+  `retryDelay`), retries the same episode and continues, up to 120 minutes of waiting.
+- **Daily quota.** On `DailyQuotaExhaustedError` the runner stops at once without waiting
+  (the quota does not refill within minutes). Finished episodes are kept; after 13:30 the
+  next day, run the same command again (`--retry-errors` re-tries only the failed ones).
+- **Recorded settings.** The report's `llm_settings` records provider, model, temperature,
+  thinking level and rpm, next to `models` and `prompt_versions`.
+
+**3. Commit the result** the same way as the v5 Groq run: a folder
+`project/evaluation/results/<date>_eval_gemini-3.5-flash-lite_v5/` with the metrics JSON,
+per-episode JSONL, the final row per episode of the predictions (no superseded quota rows)
+and a README; then `python -m project.evaluation.extraction_metrics compare` against the
+Groq v5 report (same 50 episodes) for the field-level differences, and set 3.3 to 100%.
+
 ## Limits
 - Matching on token overlap is a documented approximation of semantic equivalence. It
   can under-credit heavy paraphrase and over-credit items that share words.
