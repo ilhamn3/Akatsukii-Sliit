@@ -203,6 +203,16 @@ def _run_multi_once(query: str, machine_type: Optional[str]) -> Dict[str, Any]:
     }
 
 
+def _display_path(p: Path) -> str:
+    """Return a repo-relative POSIX path when inside ROOT, else the resolved path string."""
+    resolved = p.resolve()
+    root_resolved = ROOT.resolve()
+    try:
+        return resolved.relative_to(root_resolved).as_posix()
+    except ValueError:
+        return str(resolved)
+
+
 def _load_optional_extraction(extraction_json: Optional[Path] = None) -> Dict[str, Any]:
     if extraction_json is not None:
         candidates = [extraction_json] if extraction_json.exists() else []
@@ -216,14 +226,16 @@ def _load_optional_extraction(extraction_json: Optional[Path] = None) -> Dict[st
     latest = candidates[-1]
     try:
         data = json.loads(latest.read_text(encoding="utf-8"))
+        failed = data.get("failed_episodes")
+        failed_count = len(failed) if isinstance(failed, list) else int(failed or 0)
         return {
             "status": "present",
-            "path": str(latest.relative_to(ROOT)),
+            "path": _display_path(latest),
             "n_episodes": data.get("n_episodes"),
             "primary_macro_f1": (data.get("primary") or {}).get("macro_f1"),
             "primary_micro_f1": ((data.get("primary") or {}).get("micro") or {}).get("f1"),
             "exact_macro_f1": (data.get("exact_match") or {}).get("macro_f1"),
-            "failed_episodes": len(data.get("failed_episodes") or []),
+            "failed_episodes": failed_count,
         }
     except Exception as exc:
         return {"status": f"error: {exc}"}
@@ -233,19 +245,34 @@ def _load_optional_human_study(human_csv: Optional[Path] = None) -> Dict[str, An
     if human_csv is not None:
         candidates = [human_csv] if human_csv.exists() else []
     else:
-        hs_dir = ROOT / "project" / "human_study"
-        candidates = sorted(hs_dir.glob("*.csv")) if hs_dir.exists() else []
+        results_dir = ROOT / "project" / "human_study" / "results"
+        candidates = sorted(results_dir.glob("diagnosis_results*.csv")) if results_dir.exists() else []
+        if not candidates:
+            hs_dir = ROOT / "project" / "human_study"
+            candidates = sorted(hs_dir.glob("*.csv")) if hs_dir.exists() else []
     if not candidates:
         return {"status": "missing"}
     latest = candidates[-1]
     try:
-        with open(latest, encoding="utf-8") as f:
+        with open(latest, encoding="utf-8-sig") as f:
             rows = list(csv.DictReader(f))
-        return {
+        participants = sorted({
+            str(r.get("participant_code") or "").strip()
+            for r in rows
+            if str(r.get("participant_code") or "").strip()
+        })
+        info: Dict[str, Any] = {
             "status": "present",
-            "path": str(latest.relative_to(ROOT)),
+            "path": _display_path(latest),
             "n_rows": len(rows),
         }
+        if participants:
+            info["participants"] = participants
+        if rows and "timed_out" in rows[0]:
+            info["timed_out_count"] = sum(
+                1 for r in rows if str(r.get("timed_out") or "").strip().lower() in {"yes", "true", "1"}
+            )
+        return info
     except Exception as exc:
         return {"status": f"error: {exc}"}
 
@@ -331,12 +358,34 @@ def write_markdown_report(
                     f"| {tier} | {bm['n']} | {bm['multi_mean']:.2%} | {bm['baseline_mean']:.2%} | {bm['mean_diff']:+.2%} | {wil} |"
                 )
 
+    if extraction_info.get("status") == "present":
+        ext_line = (
+            f"- **Extraction Metrics (A2):** `{extraction_info['path']}` — "
+            f"n={extraction_info.get('n_episodes')}, "
+            f"primary micro F1={extraction_info.get('primary_micro_f1')}, "
+            f"primary macro F1={extraction_info.get('primary_macro_f1')}, "
+            f"exact macro F1={extraction_info.get('exact_macro_f1')}, "
+            f"failed_episodes={extraction_info.get('failed_episodes')}"
+        )
+    else:
+        ext_line = f"- **Extraction Metrics (A2):** `{extraction_info.get('status', 'missing')}`"
+
+    if human_info.get("status") == "present":
+        h_parts = [f"n_rows={human_info.get('n_rows')}"]
+        if human_info.get("participants"):
+            h_parts.append(f"participants={len(human_info['participants'])} ({', '.join(human_info['participants'])})")
+        if human_info.get("timed_out_count") is not None:
+            h_parts.append(f"timed_out={human_info['timed_out_count']}")
+        human_line = f"- **Human Study Results:** `{human_info['path']}` — {', '.join(h_parts)}"
+    else:
+        human_line = f"- **Human Study Results:** `{human_info.get('status', 'missing')}`"
+
     lines.extend([
         "",
         "## Optional Upstream & Human Study Inputs",
         "",
-        f"- **Extraction Metrics (A2):** `{extraction_info}`" if extraction_info.get("status") == "present" else "- **Extraction Metrics (A2):** `missing`",
-        f"- **Human Study Results:** `{human_info}`" if human_info.get("status") == "present" else "- **Human Study Results:** `missing`",
+        ext_line,
+        human_line,
     ])
 
     md_path.parent.mkdir(parents=True, exist_ok=True)
