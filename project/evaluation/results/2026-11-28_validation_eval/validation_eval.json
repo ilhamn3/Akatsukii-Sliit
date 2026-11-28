@@ -1,0 +1,1791 @@
+{
+  "schema_version": "validation_eval/v1",
+  "synthetic_data_only": true,
+  "generated_at": "2026-11-28T07:37:54+00:00",
+  "code_commit": "b2a2956",
+  "drafts_source": "project/evaluation/results/2026-11-27_eval_groq-gpt-oss-120b_v5",
+  "embedder": "default KnowledgeStore embedder",
+  "low_confidence": {
+    "calibration": {
+      "score_1.0": {
+        "drafts": 42,
+        "with_any_error": 37,
+        "mean_episode_f1": 0.8981
+      },
+      "0.75_to_1.0": {
+        "drafts": 8,
+        "with_any_error": 7,
+        "mean_episode_f1": 0.8529
+      },
+      "below_0.75": {
+        "drafts": 0,
+        "with_any_error": 0,
+        "mean_episode_f1": null
+      }
+    },
+    "drafts": 50,
+    "low_confidence": 6,
+    "drafts_with_any_error": 44,
+    "drafts_with_required_error": 40,
+    "vs_any_error": {
+      "tp": 5,
+      "fp": 1,
+      "fn": 39,
+      "tn": 5,
+      "precision": 0.8333,
+      "recall": 0.1136
+    },
+    "vs_required_field_error": {
+      "tp": 5,
+      "fp": 1,
+      "fn": 35,
+      "tn": 9,
+      "precision": 0.8333,
+      "recall": 0.125
+    },
+    "missing_required_fact_flags": {
+      "total": 2,
+      "real_miss_gold_states_it": 2,
+      "not_in_narrative": 0,
+      "items": [
+        {
+          "episode_id": "EP-0069",
+          "field": "machine_type",
+          "gold_has_it": true
+        },
+        {
+          "episode_id": "EP-0390",
+          "field": "root_cause",
+          "gold_has_it": true
+        }
+      ]
+    },
+    "per_draft": [
+      {
+        "episode_id": "EP-0014",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "safety_warnings",
+          "symptoms",
+          "tools"
+        ],
+        "required_error_fields": [
+          "symptoms"
+        ]
+      },
+      {
+        "episode_id": "EP-0016",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "symptoms"
+        ],
+        "required_error_fields": [
+          "symptoms"
+        ]
+      },
+      {
+        "episode_id": "EP-0028",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "parts"
+        ],
+        "required_error_fields": []
+      },
+      {
+        "episode_id": "EP-0053",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "symptoms"
+        ],
+        "required_error_fields": [
+          "symptoms"
+        ]
+      },
+      {
+        "episode_id": "EP-0056",
+        "low_confidence": false,
+        "confidence": 0.8875,
+        "blocking": [],
+        "warnings": [
+          "machine_type_from_asset_id",
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "machine_type",
+          "steps"
+        ],
+        "required_error_fields": [
+          "machine_type",
+          "steps"
+        ]
+      },
+      {
+        "episode_id": "EP-0065",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "symptoms"
+        ],
+        "required_error_fields": [
+          "symptoms"
+        ]
+      },
+      {
+        "episode_id": "EP-0067",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "parts",
+          "steps"
+        ],
+        "required_error_fields": [
+          "steps"
+        ]
+      },
+      {
+        "episode_id": "EP-0069",
+        "low_confidence": true,
+        "confidence": 0.8875,
+        "blocking": [
+          "missing_required_fact@machine_type"
+        ],
+        "warnings": [],
+        "error_fields": [
+          "machine_type",
+          "parts",
+          "steps"
+        ],
+        "required_error_fields": [
+          "machine_type",
+          "steps"
+        ]
+      },
+      {
+        "episode_id": "EP-0080",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "steps",
+          "symptoms"
+        ],
+        "required_error_fields": [
+          "steps",
+          "symptoms"
+        ]
+      },
+      {
+        "episode_id": "EP-0088",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "steps",
+          "symptoms",
+          "tools"
+        ],
+        "required_error_fields": [
+          "steps",
+          "symptoms"
+        ]
+      },
+      {
+        "episode_id": "EP-0103",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "parts",
+          "steps"
+        ],
+        "required_error_fields": [
+          "steps"
+        ]
+      },
+      {
+        "episode_id": "EP-0131",
+        "low_confidence": true,
+        "confidence": 1.0,
+        "blocking": [
+          "machine_type_unresolved@machine_type"
+        ],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "machine_type",
+          "steps"
+        ],
+        "required_error_fields": [
+          "machine_type",
+          "steps"
+        ]
+      },
+      {
+        "episode_id": "EP-0150",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [],
+        "required_error_fields": []
+      },
+      {
+        "episode_id": "EP-0161",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "parts",
+          "steps",
+          "symptoms"
+        ],
+        "required_error_fields": [
+          "steps",
+          "symptoms"
+        ]
+      },
+      {
+        "episode_id": "EP-0170",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "parts"
+        ],
+        "required_error_fields": []
+      },
+      {
+        "episode_id": "EP-0178",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "safety_warnings",
+          "symptoms"
+        ],
+        "required_error_fields": [
+          "symptoms"
+        ]
+      },
+      {
+        "episode_id": "EP-0185",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "parts",
+          "steps",
+          "symptoms"
+        ],
+        "required_error_fields": [
+          "steps",
+          "symptoms"
+        ]
+      },
+      {
+        "episode_id": "EP-0186",
+        "low_confidence": true,
+        "confidence": 1.0,
+        "blocking": [
+          "machine_type_unresolved@machine_type"
+        ],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "machine_type",
+          "parts",
+          "steps",
+          "symptoms"
+        ],
+        "required_error_fields": [
+          "machine_type",
+          "steps",
+          "symptoms"
+        ]
+      },
+      {
+        "episode_id": "EP-0189",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [],
+        "required_error_fields": []
+      },
+      {
+        "episode_id": "EP-0190",
+        "low_confidence": false,
+        "confidence": 0.8875,
+        "blocking": [],
+        "warnings": [
+          "machine_type_from_asset_id",
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "machine_type",
+          "tools"
+        ],
+        "required_error_fields": [
+          "machine_type"
+        ]
+      },
+      {
+        "episode_id": "EP-0191",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "parts",
+          "steps",
+          "tools"
+        ],
+        "required_error_fields": [
+          "steps"
+        ]
+      },
+      {
+        "episode_id": "EP-0196",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [],
+        "required_error_fields": []
+      },
+      {
+        "episode_id": "EP-0199",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "symptoms"
+        ],
+        "required_error_fields": [
+          "symptoms"
+        ]
+      },
+      {
+        "episode_id": "EP-0205",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "steps",
+          "symptoms"
+        ],
+        "required_error_fields": [
+          "steps",
+          "symptoms"
+        ]
+      },
+      {
+        "episode_id": "EP-0221",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "steps",
+          "symptoms"
+        ],
+        "required_error_fields": [
+          "steps",
+          "symptoms"
+        ]
+      },
+      {
+        "episode_id": "EP-0243",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "parts",
+          "symptoms"
+        ],
+        "required_error_fields": [
+          "symptoms"
+        ]
+      },
+      {
+        "episode_id": "EP-0260",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "machine_type"
+        ],
+        "required_error_fields": [
+          "machine_type"
+        ]
+      },
+      {
+        "episode_id": "EP-0267",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "parts",
+          "steps"
+        ],
+        "required_error_fields": [
+          "steps"
+        ]
+      },
+      {
+        "episode_id": "EP-0274",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "machine_type",
+          "parts"
+        ],
+        "required_error_fields": [
+          "machine_type"
+        ]
+      },
+      {
+        "episode_id": "EP-0276",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "parts",
+          "steps"
+        ],
+        "required_error_fields": [
+          "steps"
+        ]
+      },
+      {
+        "episode_id": "EP-0278",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable",
+          "steps_out_of_source_order"
+        ],
+        "error_fields": [
+          "steps"
+        ],
+        "required_error_fields": [
+          "steps"
+        ]
+      },
+      {
+        "episode_id": "EP-0284",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "steps"
+        ],
+        "required_error_fields": [
+          "steps"
+        ]
+      },
+      {
+        "episode_id": "EP-0293",
+        "low_confidence": true,
+        "confidence": 0.925,
+        "blocking": [
+          "missing_required_fact@failed_attempts.1.why_failed"
+        ],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [],
+        "required_error_fields": []
+      },
+      {
+        "episode_id": "EP-0311",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "parts",
+          "steps"
+        ],
+        "required_error_fields": [
+          "steps"
+        ]
+      },
+      {
+        "episode_id": "EP-0314",
+        "low_confidence": false,
+        "confidence": 0.8875,
+        "blocking": [],
+        "warnings": [
+          "machine_type_from_asset_id",
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "machine_type",
+          "symptoms"
+        ],
+        "required_error_fields": [
+          "machine_type",
+          "symptoms"
+        ]
+      },
+      {
+        "episode_id": "EP-0316",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "symptoms"
+        ],
+        "required_error_fields": [
+          "symptoms"
+        ]
+      },
+      {
+        "episode_id": "EP-0320",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "parts",
+          "symptoms"
+        ],
+        "required_error_fields": [
+          "symptoms"
+        ]
+      },
+      {
+        "episode_id": "EP-0321",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "parts",
+          "steps"
+        ],
+        "required_error_fields": [
+          "steps"
+        ]
+      },
+      {
+        "episode_id": "EP-0323",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "parts",
+          "steps"
+        ],
+        "required_error_fields": [
+          "steps"
+        ]
+      },
+      {
+        "episode_id": "EP-0328",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "tools"
+        ],
+        "required_error_fields": []
+      },
+      {
+        "episode_id": "EP-0336",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [],
+        "required_error_fields": []
+      },
+      {
+        "episode_id": "EP-0337",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [],
+        "required_error_fields": []
+      },
+      {
+        "episode_id": "EP-0342",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "steps",
+          "symptoms",
+          "tools"
+        ],
+        "required_error_fields": [
+          "steps",
+          "symptoms"
+        ]
+      },
+      {
+        "episode_id": "EP-0351",
+        "low_confidence": true,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "failed_attempt_conflicts_with_step",
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "parts",
+          "steps",
+          "symptoms"
+        ],
+        "required_error_fields": [
+          "steps",
+          "symptoms"
+        ]
+      },
+      {
+        "episode_id": "EP-0354",
+        "low_confidence": false,
+        "confidence": 0.8875,
+        "blocking": [],
+        "warnings": [
+          "machine_type_from_asset_id",
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "machine_type"
+        ],
+        "required_error_fields": [
+          "machine_type"
+        ]
+      },
+      {
+        "episode_id": "EP-0355",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "parts"
+        ],
+        "required_error_fields": []
+      },
+      {
+        "episode_id": "EP-0356",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "steps"
+        ],
+        "required_error_fields": [
+          "steps"
+        ]
+      },
+      {
+        "episode_id": "EP-0378",
+        "low_confidence": false,
+        "confidence": 1.0,
+        "blocking": [],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "symptoms"
+        ],
+        "required_error_fields": [
+          "symptoms"
+        ]
+      },
+      {
+        "episode_id": "EP-0390",
+        "low_confidence": true,
+        "confidence": 0.8875,
+        "blocking": [
+          "missing_required_fact@root_cause"
+        ],
+        "warnings": [
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "root_cause",
+          "safety_warnings",
+          "symptoms"
+        ],
+        "required_error_fields": [
+          "root_cause",
+          "symptoms"
+        ]
+      },
+      {
+        "episode_id": "EP-0399",
+        "low_confidence": false,
+        "confidence": 0.8875,
+        "blocking": [],
+        "warnings": [
+          "machine_type_from_asset_id",
+          "semantic_dedup_unavailable"
+        ],
+        "error_fields": [
+          "machine_type",
+          "parts",
+          "safety_warnings",
+          "symptoms"
+        ],
+        "required_error_fields": [
+          "machine_type",
+          "symptoms"
+        ]
+      }
+    ]
+  },
+  "contradictions": {
+    "failed_attempt_listed_as_step": {
+      "expected_code": "failed_attempt_conflicts_with_step",
+      "applicable_drafts": 14,
+      "detected": 14,
+      "detection_rate": 1.0,
+      "false_alarms_on_clean": 1,
+      "clean_drafts": 50
+    },
+    "quantity_not_in_quote": {
+      "expected_code": "quantity_not_in_quote",
+      "applicable_drafts": 50,
+      "detected": 50,
+      "detection_rate": 1.0,
+      "false_alarms_on_clean": 0,
+      "clean_drafts": 50
+    },
+    "ungrounded_fact": {
+      "expected_code": "ungrounded_fact",
+      "applicable_drafts": 50,
+      "detected": 50,
+      "detection_rate": 1.0,
+      "false_alarms_on_clean": 0,
+      "clean_drafts": 50
+    },
+    "steps_out_of_order": {
+      "expected_code": "steps_out_of_source_order",
+      "applicable_drafts": 50,
+      "detected": 40,
+      "detection_rate": 0.8,
+      "false_alarms_on_clean": 1,
+      "clean_drafts": 50
+    },
+    "natural_warnings_on_clean": {
+      "failed_attempt_conflicts_with_step": 1,
+      "machine_type_from_asset_id": 5,
+      "machine_type_unresolved": 2,
+      "missing_required_fact": 3,
+      "semantic_dedup_unavailable": 49,
+      "steps_out_of_source_order": 1
+    }
+  },
+  "duplicates": {
+    "exact": {
+      "drafts": 50,
+      "flagged_on_first_submission": 0,
+      "flagged_on_resubmission": 50
+    },
+    "semantic": {
+      "without_own": {
+        "store_episodes": 350,
+        "drafts_flagged": 42,
+        "own_episode_found": 0,
+        "low_confidence_with_store": 6,
+        "matched_ids_by_kind": {
+          "same_episode": 0,
+          "same_fault": 123,
+          "other_fault": 0
+        },
+        "per_draft": [
+          {
+            "episode_id": "EP-0014",
+            "fault_id": "L02",
+            "matches": [
+              "EP-0002",
+              "EP-0004",
+              "EP-0006"
+            ]
+          },
+          {
+            "episode_id": "EP-0016",
+            "fault_id": "C05",
+            "matches": [
+              "EP-0026",
+              "EP-0127",
+              "EP-0129"
+            ]
+          },
+          {
+            "episode_id": "EP-0028",
+            "fault_id": "I03",
+            "matches": [
+              "EP-0020",
+              "EP-0025",
+              "EP-0154"
+            ]
+          },
+          {
+            "episode_id": "EP-0053",
+            "fault_id": "P03",
+            "matches": [
+              "EP-0041",
+              "EP-0096",
+              "EP-0117"
+            ]
+          },
+          {
+            "episode_id": "EP-0056",
+            "fault_id": "A08",
+            "matches": [
+              "EP-0010",
+              "EP-0093",
+              "EP-0145"
+            ]
+          },
+          {
+            "episode_id": "EP-0065",
+            "fault_id": "P06",
+            "matches": []
+          },
+          {
+            "episode_id": "EP-0067",
+            "fault_id": "L04",
+            "matches": [
+              "EP-0035",
+              "EP-0047",
+              "EP-0055"
+            ]
+          },
+          {
+            "episode_id": "EP-0069",
+            "fault_id": "A05",
+            "matches": []
+          },
+          {
+            "episode_id": "EP-0080",
+            "fault_id": "C02",
+            "matches": [
+              "EP-0050",
+              "EP-0073",
+              "EP-0110"
+            ]
+          },
+          {
+            "episode_id": "EP-0088",
+            "fault_id": "I07",
+            "matches": [
+              "EP-0022",
+              "EP-0024",
+              "EP-0032"
+            ]
+          },
+          {
+            "episode_id": "EP-0103",
+            "fault_id": "C04",
+            "matches": [
+              "EP-0015",
+              "EP-0071",
+              "EP-0148"
+            ]
+          },
+          {
+            "episode_id": "EP-0131",
+            "fault_id": "A05",
+            "matches": []
+          },
+          {
+            "episode_id": "EP-0150",
+            "fault_id": "C01",
+            "matches": [
+              "EP-0039",
+              "EP-0043",
+              "EP-0054"
+            ]
+          },
+          {
+            "episode_id": "EP-0161",
+            "fault_id": "L04",
+            "matches": [
+              "EP-0035",
+              "EP-0047",
+              "EP-0055"
+            ]
+          },
+          {
+            "episode_id": "EP-0170",
+            "fault_id": "A01",
+            "matches": [
+              "EP-0019",
+              "EP-0130",
+              "EP-0140"
+            ]
+          },
+          {
+            "episode_id": "EP-0178",
+            "fault_id": "C08",
+            "matches": [
+              "EP-0011",
+              "EP-0097",
+              "EP-0171"
+            ]
+          },
+          {
+            "episode_id": "EP-0185",
+            "fault_id": "I05",
+            "matches": [
+              "EP-0058",
+              "EP-0137",
+              "EP-0239"
+            ]
+          },
+          {
+            "episode_id": "EP-0186",
+            "fault_id": "P05",
+            "matches": []
+          },
+          {
+            "episode_id": "EP-0189",
+            "fault_id": "P01",
+            "matches": [
+              "EP-0018",
+              "EP-0060",
+              "EP-0074"
+            ]
+          },
+          {
+            "episode_id": "EP-0190",
+            "fault_id": "I07",
+            "matches": [
+              "EP-0022",
+              "EP-0024",
+              "EP-0032"
+            ]
+          },
+          {
+            "episode_id": "EP-0191",
+            "fault_id": "P05",
+            "matches": [
+              "EP-0017",
+              "EP-0104",
+              "EP-0106"
+            ]
+          },
+          {
+            "episode_id": "EP-0196",
+            "fault_id": "C06",
+            "matches": [
+              "EP-0001",
+              "EP-0253"
+            ]
+          },
+          {
+            "episode_id": "EP-0199",
+            "fault_id": "I02",
+            "matches": [
+              "EP-0048",
+              "EP-0051",
+              "EP-0059"
+            ]
+          },
+          {
+            "episode_id": "EP-0205",
+            "fault_id": "P01",
+            "matches": [
+              "EP-0018",
+              "EP-0060",
+              "EP-0074"
+            ]
+          },
+          {
+            "episode_id": "EP-0221",
+            "fault_id": "I07",
+            "matches": [
+              "EP-0022",
+              "EP-0024",
+              "EP-0032"
+            ]
+          },
+          {
+            "episode_id": "EP-0243",
+            "fault_id": "C04",
+            "matches": [
+              "EP-0015",
+              "EP-0071",
+              "EP-0148"
+            ]
+          },
+          {
+            "episode_id": "EP-0260",
+            "fault_id": "L04",
+            "matches": [
+              "EP-0035",
+              "EP-0047",
+              "EP-0055"
+            ]
+          },
+          {
+            "episode_id": "EP-0267",
+            "fault_id": "P03",
+            "matches": [
+              "EP-0041",
+              "EP-0096",
+              "EP-0117"
+            ]
+          },
+          {
+            "episode_id": "EP-0274",
+            "fault_id": "L04",
+            "matches": [
+              "EP-0035",
+              "EP-0047",
+              "EP-0055"
+            ]
+          },
+          {
+            "episode_id": "EP-0276",
+            "fault_id": "I06",
+            "matches": [
+              "EP-0037",
+              "EP-0049",
+              "EP-0108"
+            ]
+          },
+          {
+            "episode_id": "EP-0278",
+            "fault_id": "A01",
+            "matches": [
+              "EP-0019",
+              "EP-0130",
+              "EP-0140"
+            ]
+          },
+          {
+            "episode_id": "EP-0284",
+            "fault_id": "C08",
+            "matches": [
+              "EP-0011",
+              "EP-0097",
+              "EP-0171"
+            ]
+          },
+          {
+            "episode_id": "EP-0293",
+            "fault_id": "L08",
+            "matches": [
+              "EP-0187"
+            ]
+          },
+          {
+            "episode_id": "EP-0311",
+            "fault_id": "A08",
+            "matches": [
+              "EP-0010",
+              "EP-0093",
+              "EP-0145"
+            ]
+          },
+          {
+            "episode_id": "EP-0314",
+            "fault_id": "P01",
+            "matches": [
+              "EP-0018",
+              "EP-0060",
+              "EP-0074"
+            ]
+          },
+          {
+            "episode_id": "EP-0316",
+            "fault_id": "L03",
+            "matches": [
+              "EP-0076",
+              "EP-0090",
+              "EP-0101"
+            ]
+          },
+          {
+            "episode_id": "EP-0320",
+            "fault_id": "C04",
+            "matches": [
+              "EP-0015",
+              "EP-0071",
+              "EP-0148"
+            ]
+          },
+          {
+            "episode_id": "EP-0321",
+            "fault_id": "I02",
+            "matches": [
+              "EP-0048",
+              "EP-0051",
+              "EP-0059"
+            ]
+          },
+          {
+            "episode_id": "EP-0323",
+            "fault_id": "A04",
+            "matches": []
+          },
+          {
+            "episode_id": "EP-0328",
+            "fault_id": "L02",
+            "matches": [
+              "EP-0002",
+              "EP-0004",
+              "EP-0006"
+            ]
+          },
+          {
+            "episode_id": "EP-0336",
+            "fault_id": "C07",
+            "matches": [
+              "EP-0136",
+              "EP-0159",
+              "EP-0162"
+            ]
+          },
+          {
+            "episode_id": "EP-0337",
+            "fault_id": "A05",
+            "matches": [
+              "EP-0077",
+              "EP-0142",
+              "EP-0224"
+            ]
+          },
+          {
+            "episode_id": "EP-0342",
+            "fault_id": "L07",
+            "matches": []
+          },
+          {
+            "episode_id": "EP-0351",
+            "fault_id": "L05",
+            "matches": []
+          },
+          {
+            "episode_id": "EP-0354",
+            "fault_id": "I01",
+            "matches": []
+          },
+          {
+            "episode_id": "EP-0355",
+            "fault_id": "A05",
+            "matches": [
+              "EP-0077",
+              "EP-0142",
+              "EP-0224"
+            ]
+          },
+          {
+            "episode_id": "EP-0356",
+            "fault_id": "P06",
+            "matches": [
+              "EP-0007",
+              "EP-0008",
+              "EP-0013"
+            ]
+          },
+          {
+            "episode_id": "EP-0378",
+            "fault_id": "A07",
+            "matches": [
+              "EP-0030",
+              "EP-0042",
+              "EP-0072"
+            ]
+          },
+          {
+            "episode_id": "EP-0390",
+            "fault_id": "I02",
+            "matches": [
+              "EP-0048",
+              "EP-0051",
+              "EP-0059"
+            ]
+          },
+          {
+            "episode_id": "EP-0399",
+            "fault_id": "P04",
+            "matches": [
+              "EP-0005",
+              "EP-0070",
+              "EP-0098"
+            ]
+          }
+        ]
+      },
+      "with_own": {
+        "store_episodes": 400,
+        "drafts_flagged": 42,
+        "own_episode_found": 9,
+        "low_confidence_with_store": 6,
+        "matched_ids_by_kind": {
+          "same_episode": 9,
+          "same_fault": 116,
+          "other_fault": 0
+        },
+        "per_draft": [
+          {
+            "episode_id": "EP-0014",
+            "fault_id": "L02",
+            "matches": [
+              "EP-0002",
+              "EP-0004",
+              "EP-0006"
+            ]
+          },
+          {
+            "episode_id": "EP-0016",
+            "fault_id": "C05",
+            "matches": [
+              "EP-0016",
+              "EP-0026",
+              "EP-0127"
+            ]
+          },
+          {
+            "episode_id": "EP-0028",
+            "fault_id": "I03",
+            "matches": [
+              "EP-0020",
+              "EP-0025",
+              "EP-0028"
+            ]
+          },
+          {
+            "episode_id": "EP-0053",
+            "fault_id": "P03",
+            "matches": [
+              "EP-0041",
+              "EP-0053",
+              "EP-0096"
+            ]
+          },
+          {
+            "episode_id": "EP-0056",
+            "fault_id": "A08",
+            "matches": [
+              "EP-0010",
+              "EP-0056",
+              "EP-0093"
+            ]
+          },
+          {
+            "episode_id": "EP-0065",
+            "fault_id": "P06",
+            "matches": []
+          },
+          {
+            "episode_id": "EP-0067",
+            "fault_id": "L04",
+            "matches": [
+              "EP-0035",
+              "EP-0047",
+              "EP-0055"
+            ]
+          },
+          {
+            "episode_id": "EP-0069",
+            "fault_id": "A05",
+            "matches": []
+          },
+          {
+            "episode_id": "EP-0080",
+            "fault_id": "C02",
+            "matches": [
+              "EP-0050",
+              "EP-0073",
+              "EP-0080"
+            ]
+          },
+          {
+            "episode_id": "EP-0088",
+            "fault_id": "I07",
+            "matches": [
+              "EP-0022",
+              "EP-0024",
+              "EP-0032"
+            ]
+          },
+          {
+            "episode_id": "EP-0103",
+            "fault_id": "C04",
+            "matches": [
+              "EP-0015",
+              "EP-0071",
+              "EP-0103"
+            ]
+          },
+          {
+            "episode_id": "EP-0131",
+            "fault_id": "A05",
+            "matches": []
+          },
+          {
+            "episode_id": "EP-0150",
+            "fault_id": "C01",
+            "matches": [
+              "EP-0039",
+              "EP-0043",
+              "EP-0054"
+            ]
+          },
+          {
+            "episode_id": "EP-0161",
+            "fault_id": "L04",
+            "matches": [
+              "EP-0035",
+              "EP-0047",
+              "EP-0055"
+            ]
+          },
+          {
+            "episode_id": "EP-0170",
+            "fault_id": "A01",
+            "matches": [
+              "EP-0019",
+              "EP-0130",
+              "EP-0140"
+            ]
+          },
+          {
+            "episode_id": "EP-0178",
+            "fault_id": "C08",
+            "matches": [
+              "EP-0011",
+              "EP-0097",
+              "EP-0171"
+            ]
+          },
+          {
+            "episode_id": "EP-0185",
+            "fault_id": "I05",
+            "matches": [
+              "EP-0058",
+              "EP-0137",
+              "EP-0185"
+            ]
+          },
+          {
+            "episode_id": "EP-0186",
+            "fault_id": "P05",
+            "matches": []
+          },
+          {
+            "episode_id": "EP-0189",
+            "fault_id": "P01",
+            "matches": [
+              "EP-0018",
+              "EP-0060",
+              "EP-0074"
+            ]
+          },
+          {
+            "episode_id": "EP-0190",
+            "fault_id": "I07",
+            "matches": [
+              "EP-0022",
+              "EP-0024",
+              "EP-0032"
+            ]
+          },
+          {
+            "episode_id": "EP-0191",
+            "fault_id": "P05",
+            "matches": [
+              "EP-0017",
+              "EP-0104",
+              "EP-0106"
+            ]
+          },
+          {
+            "episode_id": "EP-0196",
+            "fault_id": "C06",
+            "matches": [
+              "EP-0001",
+              "EP-0196",
+              "EP-0253"
+            ]
+          },
+          {
+            "episode_id": "EP-0199",
+            "fault_id": "I02",
+            "matches": [
+              "EP-0048",
+              "EP-0051",
+              "EP-0059"
+            ]
+          },
+          {
+            "episode_id": "EP-0205",
+            "fault_id": "P01",
+            "matches": [
+              "EP-0018",
+              "EP-0060",
+              "EP-0074"
+            ]
+          },
+          {
+            "episode_id": "EP-0221",
+            "fault_id": "I07",
+            "matches": [
+              "EP-0022",
+              "EP-0024",
+              "EP-0032"
+            ]
+          },
+          {
+            "episode_id": "EP-0243",
+            "fault_id": "C04",
+            "matches": [
+              "EP-0015",
+              "EP-0071",
+              "EP-0103"
+            ]
+          },
+          {
+            "episode_id": "EP-0260",
+            "fault_id": "L04",
+            "matches": [
+              "EP-0035",
+              "EP-0047",
+              "EP-0055"
+            ]
+          },
+          {
+            "episode_id": "EP-0267",
+            "fault_id": "P03",
+            "matches": [
+              "EP-0041",
+              "EP-0053",
+              "EP-0096"
+            ]
+          },
+          {
+            "episode_id": "EP-0274",
+            "fault_id": "L04",
+            "matches": [
+              "EP-0035",
+              "EP-0047",
+              "EP-0055"
+            ]
+          },
+          {
+            "episode_id": "EP-0276",
+            "fault_id": "I06",
+            "matches": [
+              "EP-0037",
+              "EP-0049",
+              "EP-0108"
+            ]
+          },
+          {
+            "episode_id": "EP-0278",
+            "fault_id": "A01",
+            "matches": [
+              "EP-0019",
+              "EP-0130",
+              "EP-0140"
+            ]
+          },
+          {
+            "episode_id": "EP-0284",
+            "fault_id": "C08",
+            "matches": [
+              "EP-0011",
+              "EP-0097",
+              "EP-0171"
+            ]
+          },
+          {
+            "episode_id": "EP-0293",
+            "fault_id": "L08",
+            "matches": [
+              "EP-0187",
+              "EP-0293"
+            ]
+          },
+          {
+            "episode_id": "EP-0311",
+            "fault_id": "A08",
+            "matches": [
+              "EP-0010",
+              "EP-0056",
+              "EP-0093"
+            ]
+          },
+          {
+            "episode_id": "EP-0314",
+            "fault_id": "P01",
+            "matches": [
+              "EP-0018",
+              "EP-0060",
+              "EP-0074"
+            ]
+          },
+          {
+            "episode_id": "EP-0316",
+            "fault_id": "L03",
+            "matches": [
+              "EP-0076",
+              "EP-0090",
+              "EP-0101"
+            ]
+          },
+          {
+            "episode_id": "EP-0320",
+            "fault_id": "C04",
+            "matches": [
+              "EP-0015",
+              "EP-0071",
+              "EP-0103"
+            ]
+          },
+          {
+            "episode_id": "EP-0321",
+            "fault_id": "I02",
+            "matches": [
+              "EP-0048",
+              "EP-0051",
+              "EP-0059"
+            ]
+          },
+          {
+            "episode_id": "EP-0323",
+            "fault_id": "A04",
+            "matches": []
+          },
+          {
+            "episode_id": "EP-0328",
+            "fault_id": "L02",
+            "matches": [
+              "EP-0002",
+              "EP-0004",
+              "EP-0006"
+            ]
+          },
+          {
+            "episode_id": "EP-0336",
+            "fault_id": "C07",
+            "matches": [
+              "EP-0136",
+              "EP-0159",
+              "EP-0162"
+            ]
+          },
+          {
+            "episode_id": "EP-0337",
+            "fault_id": "A05",
+            "matches": [
+              "EP-0069",
+              "EP-0077",
+              "EP-0131"
+            ]
+          },
+          {
+            "episode_id": "EP-0342",
+            "fault_id": "L07",
+            "matches": []
+          },
+          {
+            "episode_id": "EP-0351",
+            "fault_id": "L05",
+            "matches": []
+          },
+          {
+            "episode_id": "EP-0354",
+            "fault_id": "I01",
+            "matches": []
+          },
+          {
+            "episode_id": "EP-0355",
+            "fault_id": "A05",
+            "matches": [
+              "EP-0069",
+              "EP-0077",
+              "EP-0131"
+            ]
+          },
+          {
+            "episode_id": "EP-0356",
+            "fault_id": "P06",
+            "matches": [
+              "EP-0007",
+              "EP-0008",
+              "EP-0013"
+            ]
+          },
+          {
+            "episode_id": "EP-0378",
+            "fault_id": "A07",
+            "matches": [
+              "EP-0030",
+              "EP-0042",
+              "EP-0072"
+            ]
+          },
+          {
+            "episode_id": "EP-0390",
+            "fault_id": "I02",
+            "matches": [
+              "EP-0048",
+              "EP-0051",
+              "EP-0059"
+            ]
+          },
+          {
+            "episode_id": "EP-0399",
+            "fault_id": "P04",
+            "matches": [
+              "EP-0005",
+              "EP-0070",
+              "EP-0098"
+            ]
+          }
+        ]
+      }
+    },
+    "threshold": 0.55,
+    "k": 3,
+    "cosine_diagnostic": {
+      "own_episode": {
+        "n": 44,
+        "min": 0.367,
+        "median": 0.738,
+        "max": 0.954,
+        "at_or_above_threshold": 40
+      },
+      "closest_same_fault_other_episode": {
+        "n": 44,
+        "min": 0.367,
+        "median": 0.738,
+        "max": 0.954,
+        "at_or_above_threshold": 40
+      },
+      "closest_other_fault_same_machine": {
+        "n": 42,
+        "min": 0.237,
+        "median": 0.427,
+        "max": 0.674,
+        "at_or_above_threshold": 5
+      }
+    }
+  }
+}
