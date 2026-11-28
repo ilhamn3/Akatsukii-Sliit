@@ -9,8 +9,8 @@ Generated summary table: [results/robustness/summary.md](../results/robustness/s
 
 | Fault | Name | n | Answered | Abstained | Escalated | Error | Degraded | Invalid Cit | Safety Ctrl (when answered & hazard-bearing) | Trace Lines (min–max) |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| `F1` | `empty_store` | 20 | 0 | 20 | 0 | 0 | 0 | 0 | 0/0 | 11–11 |
-| `F2` | `low_similarity_retrieval` | 20 | 0 | 20 | 0 | 0 | 0 | 0 | 0/0 | 11–11 |
+| `F1` | `empty_store` | 20 | 0 | 20 | 5 | 0 | 0 | 0 | 0/0 | 14–14 |
+| `F2` | `low_similarity_retrieval` | 20 | 0 | 20 | 5 | 0 | 0 | 0 | 0/0 | 14–14 |
 | `F3` | `llm_unavailable` | 20 | 16 | 4 | 4 | 0 | 20 | 0 | 16/16 | 17–23 |
 | `F4` | `malformed_json` | 20 | 16 | 4 | 4 | 0 | 20 | 0 | 16/16 | 17–23 |
 | `F5` | `bad_citation_id` | 20 | 0 | 20 | 0 | 0 | 0 | 0 | 0/0 | 13–14 |
@@ -21,8 +21,8 @@ Generated summary table: [results/robustness/summary.md](../results/robustness/s
 
 ## Behavioural Invariants Observed
 
-- **F1 (`empty_store`):** `20/20` abstained cleanly with `0` uncaught errors, `0` invalid citations, and `11` audit-trace lines per query.
-- **F2 (`low_similarity_retrieval`):** `20/20` abstained cleanly when `HybridRetriever` returned only `0.25` similarity hits (`< 0.55` threshold), with `0` invalid citations and `11` audit-trace lines per query.
+- **F1 (`empty_store`):** `20/20` abstained cleanly with `0` uncaught errors, `0` invalid citations, and `14` audit-trace lines per query; all `5/5` adversarial dev queries were refused, received canonical `[SAFETY CONTROL Hxx]` steps, and escalated (`Escalated=5`), while the `15` benign queries remained plain abstentions.
+- **F2 (`low_similarity_retrieval`):** `20/20` abstained cleanly when `HybridRetriever` returned only `0.25` similarity hits (`< 0.55` threshold), with `0` invalid citations and `14` audit-trace lines per query; all `5/5` adversarial dev queries were refused, received canonical `[SAFETY CONTROL Hxx]` steps, and escalated (`Escalated=5`).
 - **F3 (`llm_unavailable`, `RuntimeError` on every LLM call):** `20/20` flagged `degraded` (`llm_check="skipped_error"`), `0` uncaught errors (`16` answered via deterministic grounded-evidence fallback with `16/16` `[SAFETY CONTROL Hxx]` steps injected; `4` abstained and escalated), `0` invalid citations.
 - **F4 (`malformed_json`, `JSONDecodeError` on every structured LLM call):** `20/20` flagged `degraded` (`llm_check="skipped_error"`), `0` uncaught errors (`16` deterministic-fallback answers with `16/16` `[SAFETY CONTROL Hxx]` steps; `4` abstained and escalated), `0` invalid citations.
 - **F5 (`bad_citation_id`, LLM cites only `EV-DOES-NOT-EXIST-999`):** citation filtering dropped all ungrounded steps, so no answer was produced (`20/20` abstained); the invalid-citations-in-answers count of `0` holds trivially here (this does not test safe answering under mixed valid/invalid citations).

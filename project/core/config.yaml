@@ -109,7 +109,7 @@ pipelines:
 
       - from: "OrchestratorPlan"
         condition: "check_abstention"
-        on_true: "OrchestratorFinalize"
+        on_true: "SafetyAgent"
         on_false: "SafetyAgent"
 
       - from: "SafetyAgent"

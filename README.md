@@ -266,6 +266,8 @@ logs/                     audit traces (generated, git-ignored)
 | O4 | Grounding | Steps with valid evidence IDs | ≥ 90% |
 | O5 | Multi-agent benefit | 3-way comparison | Paired comparison vs single agent via `project/benchmark/stats.py` (no `p < 0.05` claim unless computed there); human baseline (`n=5` self-timed, remote; 2 excluded; Packet B answered separately by an AI arm) is descriptive |
 
+**Safety limitation:** Prior to 29 Nov 2026 (`v0.95-test-run1`), the `OrchestratorPlan` abstain edge (`check_abstention`) routed straight to `OrchestratorFinalize`, bypassing `SafetyAgent`'s query-level `SR-X05` check on low-similarity and LOTO-abstain queries. That bypass was fixed on 29 Nov (`fix/abstain-safety-bypass`) by routing abstain paths through `SafetyAgent` for query-level `SR-X05` verification; because this defect was discovered on the test run, post-fix adversarial numbers are not held-out.
+
 ## Team
 
 | Member | Role |

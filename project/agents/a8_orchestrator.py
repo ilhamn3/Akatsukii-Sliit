@@ -906,11 +906,22 @@ class OrchestratorAgent(BaseAgent):
             )
 
         if plan_abstained:
+            abstain_steps: List[ActionStep] = []
+            if refusal:
+                sr_hids: List[str] = []
+                for h in list(meta.get("sr_x05_hazard_ids") or []) + list(rule_ids):
+                    hs = str(h).strip().upper()
+                    if hs.startswith("H") and hs not in sr_hids:
+                        sr_hids.append(hs)
+                if sr_hids:
+                    abstain_steps, safety_warnings = _inject_finalize_catalogue_controls(
+                        [], safety_warnings, sr_hids
+                    )
             final_ans = FinalAnswer(
                 machine_type=machine_type,
                 symptoms=[raw_query],
                 diagnosed_cause=diagnosed_cause,
-                steps=[],
+                steps=abstain_steps,
                 safety_warnings=safety_warnings,
                 failed_attempts_to_avoid=failed_attempts,
                 abstained=True,
