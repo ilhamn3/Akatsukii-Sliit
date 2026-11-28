@@ -133,15 +133,10 @@ Pilot answers are not part of the results.
 
 ## 9. Ethics note
 
-The study is minimal-risk: adult volunteers read synthetic notes and write answers. No personal
-data is stored with the answers. **Check with the team's SLIIT supervisor whether faculty ethics
-approval or a sign-off is needed before the first session**, and record the answer here:
-
-> Supervisor check: ______________________ (date, outcome)
+The team has no supervisor or ethics contact, so no ethics review was requested or done. The study was low risk: five adult volunteers, synthetic repair questions only, no personal data kept beyond participant codes, a right to withdraw. Written consent was collected after the sessions (deviation from section 11a, see 11b).
 
 ## 10. Checklist
 
-- [ ] Supervisor check done (section 9)
 - [ ] 6–7 volunteers booked for 27–28 Nov
 - [ ] Packets, repair log and answer sheets generated (T6)
 - [ ] Pilot session run with a teammate

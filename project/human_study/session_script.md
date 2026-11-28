@@ -8,7 +8,6 @@ the two ever disagree, the protocol wins. About 60 minutes per person.
 
 ## Before the first session
 
-- [ ] Supervisor asked about ethics sign-off (protocol §9)
 - [ ] Pilot done with one person, using the practice question only. Its answers are not results
 - [ ] Consent forms printed, two per person
 - [ ] Laptop: Excel (or LibreOffice) works, `materials/repair_log.html` opens in a browser
