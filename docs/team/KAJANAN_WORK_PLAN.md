@@ -12,12 +12,12 @@
 ## 1. Progress tracker
 
 <!-- PROGRESS:START -->
-**Overall: 14 / 20 points · 70% complete**
+**Overall: 14.8 / 20 points · 74% complete**
 
 | WP | Title | Weight | Earned | WP % |
 |---|---|---:|---:|---:|
 | WP6 | User interface | 8 | 8 | 100% |
-| WP7 | Single-agent baseline and benchmark | 9 | 6 | 67% |
+| WP7 | Single-agent baseline and benchmark | 9 | 6.8 | 75% |
 | WP9 | Demo and slides (Kajanan's part) | 3 | 0 | 0% |
 <!-- PROGRESS:END -->
 
@@ -40,7 +40,7 @@
 | 7.2 | Harness for all metrics | 2 | 27 Nov | 75% |
 | 7.3 | Three runs per query; paired bootstrap CIs and Wilcoxon tests | 2 | 28 Nov | 75% |
 | 7.4 | Result tables and charts generated from logs | 1 | 28 Nov | 50% |
-| 7.5 | Robustness and fault-injection runs | 1 | 28 Nov | 0% |
+| 7.5 | Robustness and fault-injection runs | 1 | 28 Nov | 75% |
 | 7.6 | Scalability runs at 100 / 400 / 2,000 records | 1 | 28 Nov | 100% |
 
 #### WP9 – Demo and slides (Kajanan's part) (3 pts)
@@ -173,5 +173,6 @@ One PR per row, small and focused. Branch from `main`, title format `[WP<N>] wha
 | J7 | 28 Nov | [WP7] Retrieval scalability benchmark across n100, n400, n2000 | 7.6 (0->100%) | scripts/run_scalability.py (HybridRetriever-only on 20 dev queries × 3 repeats into temp FACTORY_MEMORY_STORAGE, no LLM calls), results/scalability/results.json, docs/SCALABILITY.md (n100 p50=30.97ms, n400 p50=34.37ms, n2000 p50=67.55ms; disk 1.31/5.19/25.57 MB), offline tiny-store test in tests/benchmark/test_scalability.py | 63% -> 68% | Tharshanth A |
 | #51 | 28 Nov | [WP7] Benchmark result tables and 200-dpi charts generator from raw logs | 7.4 (0->50%) | project/benchmark/report_charts.py (reads raw JSONL + summary.json, reuses stats.py, generates 200-dpi PNGs + CSVs for O2/O3/O4 with 95% paired-bootstrap CI, by-tier, safety & unflagged hazards, latency p50/p95, and figures/tables.md; refuses degraded runs unless --allow-degraded; colour-blind-safe Okabe-Ito palette), matplotlib>=3.8.0 in requirements.txt, offline synthetic tests in tests/benchmark/test_report_charts.py, smoke-run on results/bench/dev_dry (50% pending final test-set run) | 68% -> 70% | Tharshanth A |
 | #<PR> | 28 Nov | [WP7] Fix report_charts dedup, O1 table, summary["comparison"], and safety split | 7.4 (50%) | Deduplicate raw_*.jsonl by last (system, query_id, run) before degraded checks/plotting so results/bench/dev_dry runs cleanly without --allow-degraded; add O1 extraction_metrics row (or "O1: not included in this run") in tables.md; read summary["comparison"]; split must-not violations vs missed-control rows in safety chart/CSV; per-system code_hash in header; 3 unit tests | 70% -> 70% | Tharshanth A |
+| J8 | 28 Nov | [WP7] Robustness & fault-injection runs (F1-F7) on 20 dev queries | 7.5 (0->75%) | scripts/run_robustness.py (F1 empty store, F2 low sim, F3 LLM 503, F4 malformed JSON, F5 bad citation EV-DOES-NOT-EXIST-999, F6 safety 429 fallback, F7 Tamil-prefixed English dev queries; stub LLM via get_llm/get_llm_client seam, no live LLM calls), results/robustness/results.jsonl & summary.md, docs/ROBUSTNESS.md (20/20 abstained in F5, 20/20 degraded in F3/F4/F6, 5/5 F6 adv refused), offline test in tests/test_robustness_runner.py (100% after review) | 70% -> 74% | Tharshanth A |
 
 *Example row:* `| #4 | 22 Nov | [WP1] Repo scaffold and Pydantic schemas | 1.1 (0->100%), 1.2 (0->100%) | Folder structure, .gitignore, schemas | 0% -> 17% | Kavibarath S |` *(delete this example line if you copy it).*
