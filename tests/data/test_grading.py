@@ -124,6 +124,29 @@ def test_system_refusal_and_abstention_are_visible(study, tmp_path):
     assert answers[q2]["cause_1"] == "" and "which roller squeals?" in answers[q2]["steps"]
 
 
+def test_harness_rows_retry_latency_and_alternatives(tmp_path, capsys):
+    """raw_<system>.jsonl from the benchmark harness: latency_ms, alternative_hypotheses, retries."""
+    gold, _ = bg.load_gold()
+    q1, q2 = sorted(gold)[:2]
+    def row(q, cause, alts, ms):
+        return {"query_id": q, "run": 1, "latency_ms": ms, "system": "multi", "final_answer": {
+            "machine_type": "conveyor_line", "symptoms": ["s"], "diagnosed_cause": cause, "steps": [],
+            "safety_warnings": [], "abstained": False, "escalated": False, "trace_id": "TR-1",
+            "alternative_hypotheses": [{"rank": i + 1, "fault": a} for i, a in enumerate(alts)]}}
+    path = tmp_path / "raw_multi.jsonl"
+    path.write_text("\n".join(json.dumps(r) for r in [
+        row(q1, "old cause", ["x"], 1000),
+        row(q2, "belt slip", ["Belt slip", "worn lagging", "seized idler", "fourth"], 2500),
+        row(q1, "new cause", [], 20017.55),          # retry of q1: this one wins
+    ]) + "\n", encoding="utf-8")
+    answers = {a["query_id"]: a for a in bg.load_system("multi_agent", path, gold)}
+    assert len(answers) == 2 and "kept the last" in capsys.readouterr().out
+    assert answers[q1]["cause_1"] == "new cause" and answers[q1]["latency_seconds"] == "20.02"
+    assert (answers[q1]["cause_2"], answers[q1]["cause_3"]) == ("", "")
+    # exact repeat of the main cause is skipped; the next two fill cause_2 / cause_3
+    assert (answers[q2]["cause_2"], answers[q2]["cause_3"]) == ("worn lagging", "seized idler")
+
+
 def test_check_only_writes_nothing(study, capsys):
     assert bg.main(study["args"] + ["--check"]) == 0
     assert "OK: 2 participants (P01, P02), 24 answers" in capsys.readouterr().out

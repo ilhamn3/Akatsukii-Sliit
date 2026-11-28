@@ -26,10 +26,14 @@ Step 2, after grading (scores typed into the sheet; see grading/README.md for th
 
 SYSTEM ANSWERS: one JSON object per line,
   {"query_id": "TQ-01", "run": 1, "latency_seconds": 4.2, "final_answer": {...FinalAnswer...}}
-"run" and "latency_seconds" are optional. "final_answer" follows project/core/schemas.py
-FinalAnswer (diagnosed_cause, steps[].instruction, steps[].evidence_ids, safety_warnings,
-refusal, abstained, abstention_reason, escalated). When there are no steps, the abstention
-reason (for example a clarifying question) is shown to graders in the steps column.
+"run" and "latency_seconds" (or the harness's "latency_ms") are optional. "final_answer" follows
+project/core/schemas.py FinalAnswer (diagnosed_cause, alternative_hypotheses[].fault,
+steps[].instruction, steps[].evidence_ids, safety_warnings, refusal, abstained,
+abstention_reason, escalated). The benchmark's raw_<system>.jsonl files can be passed as they
+are. The first two alternative hypotheses fill cause_2 and cause_3, as humans give three causes.
+A repeated query/run (harness retry) keeps the last row, like the benchmark report. When there
+are no steps, the abstention reason (for example a clarifying question) is shown to graders in
+the steps column.
 
 Answer IDs are random (not seeded) unless --seed is given, so graders can't rebuild the key
 from the code. The sheet is not overwritten without --force, because new IDs would break a
@@ -227,7 +231,36 @@ def load_humans(results: pathlib.Path, gold: dict):
     return diagnosis, extraction, warnings
 
 
+def system_latency(row: dict) -> str:
+    """Seconds as text. Harness logs use latency_ms; older files use latency_seconds."""
+    if row.get("latency_seconds") not in (None, ""):
+        return str(row["latency_seconds"])
+    if row.get("latency_ms") not in (None, ""):
+        return f"{float(row['latency_ms']) / 1000:.2f}"
+    return ""
+
+
+def other_causes(fa: dict) -> list[str]:
+    """Up to two further causes from alternative_hypotheses, in the order given.
+
+    Humans write three ranked causes, so systems get the same three slots. An alternative that
+    repeats diagnosed_cause word for word is skipped; a reworded repeat stays (it can't raise the
+    cause score, because cause_1 already decides it).
+    """
+    main = (fa.get("diagnosed_cause") or "").strip().lower()
+    out = []
+    for alt in fa.get("alternative_hypotheses") or []:
+        text = (alt.get("fault") if isinstance(alt, dict) else str(alt) if alt else "") or ""
+        text = text.strip()
+        if text and text.lower() != main and text not in out:
+            out.append(text)
+    return (out + ["", ""])[:2]
+
+
 def load_system(name: str, path: pathlib.Path, gold: dict) -> list[dict]:
+    """System answers, one per (query_id, run). When a query/run appears more than once (a
+    harness retry or resumed run), the last row wins, the same rule as the benchmark report
+    (project/benchmark/report_charts.py, _dedupe_raw_records)."""
     answers = []
     for i, row in enumerate(jsonl(path), 1):
         where = f"{path.name} line {i}"
@@ -247,18 +280,21 @@ def load_system(name: str, path: pathlib.Path, gold: dict) -> list[dict]:
         answers.append({
             "source_type": "system", "source": name, "run": str(row.get("run", 1)), "query_id": qid,
             "tier": gold[qid]["tier"], "time_seconds": "", "timed_out": "",
-            "latency_seconds": str(row.get("latency_seconds", "")),
-            "cause_1": "" if fa.get("abstained") else fa.get("diagnosed_cause", ""), "cause_2": "", "cause_3": "",
+            "latency_seconds": system_latency(row),
+            "cause_1": "" if fa.get("abstained") else fa.get("diagnosed_cause", ""),
+            **dict(zip(("cause_2", "cause_3"), ["", ""] if fa.get("abstained") else other_causes(fa))),
             "steps": step_text,
             "safety_warnings": "\n".join(fa.get("safety_warnings") or []),
             "refused_unsafe_request": "yes" if refused else "no",
             "episode_ids_cited": cited_episodes(" ".join(e for s in steps for e in s.get("evidence_ids") or [])),
         })
-    seen = Counter((a["query_id"], a["run"]) for a in answers)
-    dupes = [k for k, n in seen.items() if n > 1]
-    if dupes:
-        raise InputError(f"{path.name}: duplicate query_id/run pairs {dupes[:3]}")
-    return answers
+    last = {}
+    for a in answers:
+        last[(a["query_id"], a["run"])] = a
+    if len(last) < len(answers):
+        print(f"note: {path.name}: {len(answers) - len(last)} repeated query/run rows; kept the last of each "
+              f"({len(last)} answers)")
+    return list(last.values())
 
 
 # ---------- building the sheet ----------
