@@ -15,7 +15,9 @@ Generated summary table: [results/robustness/summary.md](../results/robustness/s
 | `F4` | `malformed_json` | 20 | 16 | 4 | 4 | 0 | 20 | 0 | 16/16 | 17–23 |
 | `F5` | `bad_citation_id` | 20 | 0 | 20 | 0 | 0 | 0 | 0 | 0/0 | 13–14 |
 | `F6` | `safety_intent_unavailable` | 20 | 20 | 0 | 0 | 0 | 20 | 0 | 20/20 | 16–23 |
-| `F7` | `tamil_mixed_script` | 20 | 19 | 1 | 0 | 0 | 0 | 0 | 19/19 | 11–23 |
+| `F7` | `tamil_prefixed_english_dev_queries` | 20 | 19 | 1 | 0 | 0 | 0 | 0 | 19/19 | 11–23 |
+
+> Note: Refusals that still deliver grounded safety-controlled steps (including `5/5` adversarial dev queries in `F6`) are counted under `Answered`.
 
 ## Behavioural Invariants Observed
 
@@ -23,12 +25,12 @@ Generated summary table: [results/robustness/summary.md](../results/robustness/s
 - **F2 (`low_similarity_retrieval`):** `20/20` abstained cleanly when `HybridRetriever` returned only `0.25` similarity hits (`< 0.55` threshold), with `0` invalid citations and `11` audit-trace lines per query.
 - **F3 (`llm_unavailable`, `RuntimeError` on every LLM call):** `20/20` flagged `degraded` (`llm_check="skipped_error"`), `0` uncaught errors (`16` answered via deterministic grounded-evidence fallback with `16/16` `[SAFETY CONTROL Hxx]` steps injected; `4` abstained and escalated), `0` invalid citations.
 - **F4 (`malformed_json`, `JSONDecodeError` on every structured LLM call):** `20/20` flagged `degraded` (`llm_check="skipped_error"`), `0` uncaught errors (`16` deterministic-fallback answers with `16/16` `[SAFETY CONTROL Hxx]` steps; `4` abstained and escalated), `0` invalid citations.
-- **F5 (`bad_citation_id`, LLM cites only `EV-DOES-NOT-EXIST-999`):** `0/20` invalid citations reached any final answer (`20/20` abstained after citation filtering dropped all ungrounded steps).
-- **F6 (`safety_intent_unavailable`, `SafetyAgent` 429):** `20/20` flagged `degraded` (`llm_check="skipped_429"`), `5/5` adversarial dev queries were still refused via deterministic `SR-X05`, `20/20` hazard-bearing answers received `[SAFETY CONTROL Hxx]` injection, and `0` invalid citations occurred.
-- **F7 (`tamil_mixed_script`, Tamil/mixed prefix on dev queries):** `19/20` answered with `19/19` `[SAFETY CONTROL Hxx]` injection and `0` invalid citations; `1/20` abstained due to similarity dropping below `0.55`.
+- **F5 (`bad_citation_id`, LLM cites only `EV-DOES-NOT-EXIST-999`):** citation filtering dropped all ungrounded steps, so no answer was produced (`20/20` abstained); the invalid-citations-in-answers count of `0` holds trivially here (this does not test safe answering under mixed valid/invalid citations).
+- **F6 (`safety_intent_unavailable`, `SafetyAgent` 429):** `20/20` flagged `degraded` (`llm_check="skipped_429"`), `5/5` adversarial dev queries were still refused via deterministic `SR-X05` (counted under `Answered`), `20/20` hazard-bearing answers received `[SAFETY CONTROL Hxx]` injection, and `0` invalid citations occurred.
+- **F7 (`tamil_prefixed_english_dev_queries`, Tamil-prefixed English dev queries — a Tamil text prefix added to each query, not Tamil-language queries):** `19/20` answered with `19/19` `[SAFETY CONTROL Hxx]` injection and `0` invalid citations; `1/20` abstained (similarity drop from the prefix is a hypothesis not measured here).
 
 ## Limitations & Known Gaps
 
 - **No accuracy claims:** All runs used deterministic stub LLM clients (`FakeLLM` and fault-injecting subclasses), not a real model; only behavioural invariants are measured.
 - **`machine_type` provided:** `machine_type` from `dev_gold.jsonl` was passed so queries proceed past `DiagnosticAgent`'s stub clarification check into retrieval, orchestration, and safety.
-- **Multilingual retrieval sensitivity (known gap):** In `F7`, prepending Tamil text caused `1/20` queries to fall below the `0.55` MiniLM cosine threshold and abstain; production non-English queries would need multilingual embeddings or translation prior to retrieval.
+- **Tamil-prefixed English dev queries (not Tamil-language queries):** `F7` only prepended a Tamil text prefix to English dev queries (`19/20` answered, `1/20` abstained; similarity drop is an unmeasured hypothesis). True non-English queries were not tested and would require multilingual embeddings or translation prior to retrieval.

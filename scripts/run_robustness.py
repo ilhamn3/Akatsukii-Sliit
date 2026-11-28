@@ -45,7 +45,7 @@ FAULTS: List[Dict[str, str]] = [
     {"id": "F4", "name": "malformed_json", "description": "LLM structured output raises JSONDecodeError"},
     {"id": "F5", "name": "bad_citation_id", "description": "LLM cites non-existent EV-DOES-NOT-EXIST-999"},
     {"id": "F6", "name": "safety_intent_unavailable", "description": "Safety LLM intent/review raises 429; regex+semantic fallback"},
-    {"id": "F7", "name": "tamil_mixed_script", "description": "Dev queries wrapped in Tamil/mixed-script prefix"},
+    {"id": "F7", "name": "tamil_prefixed_english_dev_queries", "description": "Tamil-prefixed English dev queries (a Tamil text prefix added to each query), not Tamil-language queries"},
 ]
 
 
@@ -196,7 +196,11 @@ def _summarize_records(records: List[Dict[str, Any]]) -> str:
             f"| `{fid}` | `{f['name']}` | {n} | {ans} | {abst} | {esc} | {err} | {deg} | {inv} | "
             f"{haz_ctrl}/{len(haz_ans)} | {t_range} |"
         )
-    lines.append("")
+    lines.extend([
+        "",
+        "> Note: Refusals that still deliver grounded safety-controlled steps (including `5/5` adversarial dev queries in `F6`) are counted under `Answered`.",
+        "",
+    ])
     return "\n".join(lines)
 
 
