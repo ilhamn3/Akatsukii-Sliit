@@ -382,16 +382,24 @@ def failure_kind(error: str | None) -> str | None:
     return "provider" if (_PROVIDER_FAILURE.search(error) or _AUTH_ERROR.search(error)) else "output"
 
 
-_RETRY_AFTER = re.compile(r"try again in\s+(?:(\d+)h)?(?:(\d+)m)?(?:([\d.]+)s)?", re.IGNORECASE)
+# Groq: "Please try again in 20m0.96s". Gemini: "Please retry in 41.2s" or "'retryDelay': '41s'".
+_RETRY_AFTER = re.compile(r"(?:try again|retry) in\s+(?:(\d+)h)?(?:(\d+)m)?(?:([\d.]+)s)?", re.IGNORECASE)
+_RETRY_DELAY = re.compile(r"retryDelay['\"]?\s*[:=]\s*['\"]?([\d.]+)s", re.IGNORECASE)
+# The shared client's marker for an exhausted DAILY quota (Gemini RPD): waiting minutes does
+# not help, so the run stops and is resumed after the quota resets.
+_DAILY_QUOTA = re.compile(r"DailyQuotaExhaustedError", re.IGNORECASE)
 
 
 def retry_after_seconds(error: str, default: float = 300.0) -> float:
-    """Wait suggested by the provider ("Please try again in 20m0.96s"), plus a margin."""
+    """Wait suggested by the provider ("try again in 20m0.96s", "retry in 41.2s",
+    "retryDelay: '41s'"), plus a 5 s margin; `default` when no hint is given."""
     match = _RETRY_AFTER.search(error or "")
-    if not match or not any(match.groups()):
-        return default
-    hours, minutes, seconds = (float(g) if g else 0.0 for g in match.groups())
-    return hours * 3600 + minutes * 60 + seconds + 5.0
+    if match and any(match.groups()):
+        hours, minutes, seconds = (float(g) if g else 0.0 for g in match.groups())
+        return hours * 3600 + minutes * 60 + seconds + 5.0
+    if delay := _RETRY_DELAY.search(error or ""):
+        return float(delay[1]) + 5.0
+    return default
 
 
 def run_extraction(episode_ids: list[str], data: dict, predictions_path: Path, client=None,
@@ -413,6 +421,14 @@ def run_extraction(episode_ids: list[str], data: dict, predictions_path: Path, c
     done = {r["episode_id"]: r for r in _jsonl(predictions_path)} if predictions_path.exists() else {}
     predictions_path.parent.mkdir(parents=True, exist_ok=True)
     agent = ExtractionAgent(llm_client=client)
+    # Resuming must never mix models: a file named only by split and prompt could already
+    # hold another provider's successful rows (e.g. the Groq v5 run), which would be skipped
+    # as done. Failed rows are retried anyway, so only successful rows count here.
+    other = sorted({r.get("model") for r in done.values() if r.get("model") and not r.get("error")}
+                   - {agent.llm_name})
+    if other:
+        raise ValueError(f"{predictions_path} already holds rows from {other}, not {agent.llm_name}; "
+                         "use a separate --output-dir for this model")
     waited = 0.0
     with predictions_path.open("a", encoding="utf-8") as out:
         for eid in episode_ids:
@@ -425,6 +441,8 @@ def run_extraction(episode_ids: list[str], data: dict, predictions_path: Path, c
                 done[eid] = row
                 if not (row["error"] and _RATE_LIMIT.search(row["error"])) or _AUTH_ERROR.search(row["error"]):
                     break
+                if _DAILY_QUOTA.search(row["error"]):
+                    break  # A daily quota does not refill within any waiting budget.
                 wait = retry_after_seconds(row["error"])
                 if waited + wait > max_wait_seconds:
                     break
@@ -436,9 +454,21 @@ def run_extraction(episode_ids: list[str], data: dict, predictions_path: Path, c
             # re-run later with --retry-errors once the key/quota is fixed.
             if row["error"] and _AUTH_ERROR.search(row["error"]):
                 raise ProviderAuthError(f"Provider rejected the credentials on {eid}: {row['error'][-120:]}")
+            if row["error"] and _DAILY_QUOTA.search(row["error"]):
+                raise ProviderRateLimitError(
+                    f"Daily quota exhausted on {eid}. Finished episodes are kept; after the quota resets, "
+                    f"re-run the same command with --retry-errors.")
             if row["error"] and _RATE_LIMIT.search(row["error"]):
                 raise ProviderRateLimitError(f"Provider rate limit/quota reached on {eid}: {row['error'][-160:]}")
     return [done[eid] for eid in episode_ids]
+
+
+def llm_settings(client, rpm: float | None = None) -> dict:
+    """Model settings recorded in every run report (no keys or endpoints with secrets)."""
+    import os
+    return {"provider": os.getenv("LLM_PROVIDER") or None, "model": getattr(client, "model_name", None),
+            "temperature": getattr(client, "temperature", None),
+            "gemini_thinking": os.getenv("GEMINI_THINKING") or None, "rpm": rpm}
 
 
 def _extract_one(agent, eid, data, client, create_initial_state):
@@ -468,6 +498,9 @@ def main(argv=None):
     run.add_argument("--wait-on-rate-limit", type=float, default=0, metavar="MINUTES",
                      help="On a rate limit, wait as the provider suggests and continue, up to this many "
                           "minutes of waiting in total (0 = stop immediately)")
+    run.add_argument("--rpm", type=float, default=None,
+                     help="Space model calls to at most this many requests per minute (shared client limiter; "
+                          "useful for Gemini's per-minute free-tier limit)")
     score = sub.add_parser("score", help="Score an existing predictions JSONL")
     score.add_argument("--predictions", required=True)
     score.add_argument("--output")
@@ -503,6 +536,11 @@ def main(argv=None):
             label = f"{'custom' if args.episodes else args.split}_{prompt}"
             if not 0 <= args.wait_on_rate_limit <= 24 * 60:
                 raise ValueError("--wait-on-rate-limit must be between 0 and 1440 minutes")
+            if args.rpm is not None:
+                if args.rpm <= 0:
+                    raise ValueError("--rpm must be positive")
+                from project.core.llm import set_global_rpm
+                set_global_rpm(args.rpm)
             preds = run_extraction(ids, data, out_dir / f"predictions_{label}.jsonl", client=client,
                                    retry_errors=args.retry_errors,
                                    max_wait_seconds=args.wait_on_rate_limit * 60)
@@ -513,7 +551,8 @@ def main(argv=None):
             report, rows = score_predictions(preds, data, threshold=args.threshold, system="multi_agent_a2",
                                              meta={"split": label, "models": models,
                                                    "prompt_versions": sorted({p["prompt_version"] for p in preds
-                                                                              if p.get("prompt_version")})})
+                                                                              if p.get("prompt_version")}),
+                                                   "llm_settings": llm_settings(client, args.rpm)})
             output = out_dir / f"extraction_metrics_{label}.json"
         elif args.command == "score":
             preds = _jsonl(Path(args.predictions))
