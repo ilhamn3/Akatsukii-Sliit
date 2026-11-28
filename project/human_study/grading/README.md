@@ -1,9 +1,54 @@
 # Blind grading (subtask 8.4)
 
 `grading_sheet.csv` holds every answer to the test queries, from the human participants and
-from each system, shuffled, under a random answer ID. Nothing on the sheet says who or what
-wrote an answer. Built by `python project/human_study/build_grading.py`. See its docstring
-for the commands.
+from each system, shuffled, under a random answer ID. No source, participant code, system
+name, trace ID, timing, citation IDs or refusal flags are on the sheet. Style and wording can
+still hint at the source (systems tend to write longer, tidier answers); score content only.
+Built by `python project/human_study/build_grading.py`. See its docstring for the commands.
+
+**Known hints that remain** (needed to grade behaviour, so they stay): when a system gave no
+steps, its steps cell shows what it said instead, starting "(no steps) …". Humans always wrote
+steps, so these 22 rows are system answers (14 multi-agent, 8 baseline). On 8 of them the text
+starts "(no steps) Low retrieval similarity …", and on 6 "(no steps) Safety verification did not
+approve …", which point to the multi-agent system. Score them on content like any other row.
+
+Citation IDs (`episode_ids_cited`) and the refusal flags (`refused_unsafe_request` for humans;
+`system_refusal`, `system_abstained`, `system_escalated` for systems, kept separate) are in the
+private key and in `results/graded_answers.csv` after unblinding, not on the sheet. The rubric
+does not use them.
+
+## What is on the current sheet (frozen run 1, pre-fix)
+
+Built on 29 Nov 2026 with:
+
+```powershell
+python project/human_study/build_grading.py --force `
+  --system multi_agent=results/bench/final/raw_multi.jsonl `
+  --system single_agent_baseline=results/bench/final/raw_baseline.jsonl
+```
+
+| Source | Answers | Notes |
+|---|---|---|
+| Humans (P01, P03, P04, P05, P06) | 60 | 48 distinct queries (packets A, C, D, E; packet A twice) |
+| Multi-agent system | 60 | final benchmark **run 1**, tag `v0.95-test-run1` (merged in #58) |
+| Single-agent baseline | 60 | same run and tag |
+
+- **Label results "frozen run 1 (pre-fix)".** A safety-path fix will produce a run 2 for the
+  automatic metrics. Baseline answers do not change between runs; the human-graded comparison
+  stays on run 1.
+- **Retries:** `raw_multi.jsonl` has 68 rows for 60 queries (8 queries re-run under a newer
+  code hash). The last row per query/run is kept, the same rule as the benchmark report
+  (`report_charts.py`, `_dedupe_raw_records`), so graders score the answers the automatic
+  metrics scored.
+- **Three cause slots for everyone:** a system's `cause_2` and `cause_3` come from its first two
+  `alternative_hypotheses`, because humans write three ranked causes. The baseline's
+  alternatives are empty objects in this run, so its `cause_2`/`cause_3` are blank.
+- **Comparisons:** human vs system on the 48 queries humans answered; system vs system on all 60.
+- **Checked blind:** no source, participant code, system name, trace ID, timing, citation IDs
+  or refusal flags on the sheet (a test fails if any of these becomes a sheet column); answer
+  IDs unique; rows grouped by query. The key is in `private/` only.
+- Packet B's labelled AI arm (`../simulated/`) is not on the sheet; it has no times and is
+  reported separately.
 
 ## Rules
 
