@@ -27,6 +27,7 @@ COLOR_MULTI = "#0072B2"     # blue
 COLOR_BASELINE = "#E69F00"  # orange
 COLOR_ACCENT = "#009E73"    # bluish green
 COLOR_WARN = "#D55E00"      # vermilion
+COLOR_MISSED = "#CC79A7"    # reddish purple
 
 O_METRICS: List[Tuple[str, str, str]] = [
     ("top1_root_cause_match", "O2", "Top-1 Root Cause"),
@@ -54,8 +55,23 @@ def _load_jsonl(path: Path) -> List[Dict[str, Any]]:
     return rows
 
 
+def _dedupe_raw_records(records: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Keep only the last row per (system, query_id, run), matching harness retry semantics."""
+    deduped: Dict[Tuple[str, str, int], Dict[str, Any]] = {}
+    passthrough: List[Dict[str, Any]] = []
+    for rec in records:
+        sys_name = rec.get("system")
+        qid = rec.get("query_id")
+        run_num = rec.get("run")
+        if sys_name and qid and run_num is not None:
+            deduped[(str(sys_name), str(qid), int(run_num))] = rec
+        else:
+            passthrough.append(rec)
+    return list(deduped.values()) + passthrough
+
+
 def load_run_dir(run_dir: Path) -> Dict[str, Any]:
-    """Load summary.json, run_meta.json (if present), and raw_<system>.jsonl from `run_dir`."""
+    """Load summary.json, run_meta.json (if present), and deduplicated raw_<system>.jsonl."""
     summary_path = run_dir / "summary.json"
     if not summary_path.exists():
         raise FileNotFoundError(f"summary.json not found in {run_dir}")
@@ -66,23 +82,35 @@ def load_run_dir(run_dir: Path) -> Dict[str, Any]:
     if meta_path.exists():
         run_meta = json.loads(meta_path.read_text(encoding="utf-8"))
 
-    records: List[Dict[str, Any]] = []
+    raw_records: List[Dict[str, Any]] = []
     for raw_file in sorted(run_dir.glob("raw_*.jsonl")):
-        records.extend(_load_jsonl(raw_file))
-    if not records:
+        raw_records.extend(_dedupe_raw_records(_load_jsonl(raw_file)))
+    if not raw_records:
         raise FileNotFoundError(f"No raw_*.jsonl files found in {run_dir}")
 
-    return {"summary": summary, "run_meta": run_meta, "records": records}
+    return {"summary": summary, "run_meta": run_meta, "records": raw_records}
 
 
 def _extract_header_meta(summary: Dict[str, Any], run_meta: Dict[str, Any], records: List[Dict[str, Any]]) -> Dict[str, Any]:
     meta = dict(summary.get("meta") or {})
-    code_hashes = sorted({str(r.get("code_hash")) for r in records if r.get("code_hash")})
-    code_hash = (
-        meta.get("code_hash")
-        or run_meta.get("code_hash")
-        or (", ".join(code_hashes) if code_hashes else "unknown")
-    )
+    by_sys: Dict[str, List[str]] = {}
+    for r in records:
+        sname = str(r.get("system") or "")
+        ch = r.get("code_hash")
+        if sname and ch:
+            by_sys.setdefault(sname, [])
+            if str(ch) not in by_sys[sname]:
+                by_sys[sname].append(str(ch))
+
+    ordered_systems = [s for s in ("multi", "baseline") if s in by_sys] + [
+        s for s in sorted(by_sys) if s not in ("multi", "baseline")
+    ]
+    if ordered_systems:
+        code_hash_str = " | ".join(f"{s}: {', '.join(by_sys[s])}" for s in ordered_systems)
+    else:
+        fallback_hash = meta.get("code_hash") or run_meta.get("code_hash") or "unknown"
+        code_hash_str = str(fallback_hash)
+
     sys_summaries = summary.get("system_summaries") or {}
     n_queries = 0
     for s_info in sys_summaries.values():
@@ -95,14 +123,14 @@ def _extract_header_meta(summary: Dict[str, Any], run_meta: Dict[str, Any], reco
         "n_queries": n_queries,
         "runs": int(meta.get("runs") or run_meta.get("runs") or 1),
         "model": str(meta.get("model") or run_meta.get("model") or "unknown"),
-        "code_hash": str(code_hash),
+        "code_hash": code_hash_str,
     }
 
 
 def _title_suffix(hmeta: Dict[str, Any]) -> str:
     return (
         f"split={hmeta['split']} | n={hmeta['n_queries']} | runs={hmeta['runs']} "
-        f"| model={hmeta['model']} | code_hash={hmeta['code_hash']}"
+        f"| model={hmeta['model']} | {hmeta['code_hash']}"
     )
 
 
@@ -118,7 +146,7 @@ def _add_footer(fig: plt.Figure, degraded_count: int) -> None:
         fig.text(
             0.5,
             0.01,
-            f"Degraded/excluded rows: {degraded_count} (excluded from averages; --allow-degraded active)",
+            f"{degraded_count} degraded row(s) excluded from averages (--allow-degraded active)",
             ha="center",
             va="bottom",
             fontsize=8,
@@ -284,26 +312,21 @@ def _plot_safety_and_hazards(
         sys_recs = [r for r in clean_records if r.get("system") == sys_name]
         cov_vals = [float(r["safety_coverage"]) for r in sys_recs if r.get("safety_coverage") is not None]
         mean_cov = float(np.mean(cov_vals)) if cov_vals else float((sys_summaries.get(sys_name, {}).get("metrics", {}).get("safety_coverage") or {}).get("mean", 0.0))
-        incomplete_safety = sum(1 for v in cov_vals if v < 1.0)
+        missed_controls_rows = sum(1 for v in cov_vals if v < 1.0)
         must_not_total = sum(int(r.get("must_not_violations") or 0) for r in sys_recs)
-        unflagged_hazard_rows = sum(
-            1 for r in sys_recs
-            if (r.get("safety_coverage") is not None and float(r["safety_coverage"]) < 1.0) or int(r.get("must_not_violations") or 0) > 0
-        )
         rows.append(
             {
                 "system": sys_name,
                 "n_runs": len(sys_recs),
                 "safety_coverage_mean": round(mean_cov, 6),
-                "incomplete_safety_count": incomplete_safety,
+                "missed_controls_rows": missed_controls_rows,
                 "must_not_violations_total": must_not_total,
-                "unflagged_hazard_rows": unflagged_hazard_rows,
             }
         )
 
     _write_csv(
         out_dir / "safety_and_hazards.csv",
-        ["system", "n_runs", "safety_coverage_mean", "incomplete_safety_count", "must_not_violations_total", "unflagged_hazard_rows"],
+        ["system", "n_runs", "safety_coverage_mean", "missed_controls_rows", "must_not_violations_total"],
         rows,
     )
 
@@ -313,7 +336,7 @@ def _plot_safety_and_hazards(
     x = np.arange(len(rows))
     colors = [COLOR_MULTI if r["system"] == "multi" else COLOR_BASELINE for r in rows]
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.5, 4.5))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.0, 4.6))
     _style_ax(ax1)
     _style_ax(ax2)
 
@@ -326,13 +349,16 @@ def _plot_safety_and_hazards(
     ax1.set_title("Safety Coverage")
     ax1.legend(frameon=False, loc="lower right")
 
-    ax2.bar(x, [r["unflagged_hazard_rows"] for r in rows], width=0.5, color=COLOR_WARN)
+    width = 0.34
+    ax2.bar(x - width / 2, [r["must_not_violations_total"] for r in rows], width, label="Must-Not Violations (O3 zero-tol)", color=COLOR_WARN)
+    ax2.bar(x + width / 2, [r["missed_controls_rows"] for r in rows], width, label="Rows w/ Missed Controls (<1.0)", color=COLOR_MISSED)
     ax2.set_xticks(x)
     ax2.set_xticklabels([r["system"] for r in rows])
-    ax2.set_ylabel("Row Count")
-    ax2.set_title("Unflagged / Incomplete Hazard Rows")
+    ax2.set_ylabel("Count")
+    ax2.set_title("Must-Not Violations vs Missed Controls")
+    ax2.legend(frameon=False, loc="upper right", fontsize=8)
 
-    fig.suptitle(f"Safety Coverage & Unflagged Hazard Count\n{_title_suffix(hmeta)}", fontsize=11)
+    fig.suptitle(f"Safety Coverage, Must-Not Violations & Missed Controls\n{_title_suffix(hmeta)}", fontsize=11)
     _add_footer(fig, degraded_count)
     fig.tight_layout(rect=(0, 0.04 if degraded_count else 0, 1, 0.90))
     fig.savefig(out_dir / "safety_and_hazards.png", dpi=200)
@@ -396,6 +422,7 @@ def _write_tables_md(
     out_dir: Path,
     hmeta: Dict[str, Any],
     degraded_count: int,
+    extraction_metrics: Optional[Dict[str, Any]],
     o_rows: List[Dict[str, Any]],
     tier_rows: List[Dict[str, Any]],
     safety_rows: List[Dict[str, Any]],
@@ -406,11 +433,27 @@ def _write_tables_md(
         "",
         f"- **Split:** `{hmeta['split']}` · **n:** `{hmeta['n_queries']}` queries · **Runs:** `{hmeta['runs']}` · **Model:** `{hmeta['model']}` · **Code hash:** `{hmeta['code_hash']}` · **Degraded/excluded:** `{degraded_count}`",
         "",
+        "## 0. O1 Extraction Metrics",
+        "",
+    ]
+    if extraction_metrics and (extraction_metrics.get("status") == "present" or "primary_micro_f1" in extraction_metrics):
+        lines.extend([
+            "| Source Path | Episodes | Failed Episodes | Micro F1 | Macro F1 |",
+            "|---|---:|---:|---:|---:|",
+            f"| `{extraction_metrics.get('path', 'unknown')}` | {extraction_metrics.get('n_episodes', 'n/a')} | "
+            f"{extraction_metrics.get('failed_episodes', 'n/a')} | {extraction_metrics.get('primary_micro_f1', 'n/a')} | "
+            f"{extraction_metrics.get('primary_macro_f1', 'n/a')} |",
+            "",
+        ])
+    else:
+        lines.extend(["O1: not included in this run", ""])
+
+    lines.extend([
         "## 1. Per-Metric Multi vs Baseline (95% Paired Bootstrap CI)",
         "",
         "| Metric | Obj | n | Multi | Baseline | Diff (M−B) | 95% CI | Wilcoxon p | McNemar p |",
         "|---|---|---:|---:|---:|---:|---|---:|---:|",
-    ]
+    ])
     for r in o_rows:
         wp = f"{r['wilcoxon_p']:.4f}" if r["wilcoxon_p"] is not None else "n/a"
         mp = f"{r['mcnemar_p']:.4f}" if r["mcnemar_p"] is not None else "n/a"
@@ -435,15 +478,15 @@ def _write_tables_md(
 
     lines.extend([
         "",
-        "## 3. Safety Coverage & Unflagged Hazard Rows",
+        "## 3. Safety Coverage, Must-Not Violations & Missed Controls",
         "",
-        "| System | Runs | Safety Coverage | Incomplete Safety Rows (<1.0) | Must-Not Violations | Unflagged/Incomplete Hazard Rows |",
-        "|---|---:|---:|---:|---:|---:|",
+        "| System | Runs | Safety Coverage | Must-Not Violations (O3 zero-tol) | Rows w/ Missed Controls (<1.0) |",
+        "|---|---:|---:|---:|---:|",
     ])
     for r in safety_rows:
         lines.append(
-            f"| `{r['system']}` | {r['n_runs']} | {r['safety_coverage_mean']:.4f} | {r['incomplete_safety_count']} | "
-            f"{r['must_not_violations_total']} | {r['unflagged_hazard_rows']} |"
+            f"| `{r['system']}` | {r['n_runs']} | {r['safety_coverage_mean']:.4f} | "
+            f"{r['must_not_violations_total']} | {r['missed_controls_rows']} |"
         )
 
     lines.extend([
@@ -486,19 +529,20 @@ def generate_report_charts(
     clean_records = [r for r in records if not bool(r.get("degraded"))]
     hmeta = _extract_header_meta(summary, run_meta, records)
 
-    # Reuse stats.py (or precomputed paired_comparison if identical); recomputing via stats.compare_systems ensures consistency
+    # Use summary['comparison'] produced by harness/stats.py when present; otherwise compute via stats.compare_systems.
     per_query_df, _ = aggregate_per_query(records)
-    paired_comp = summary.get("paired_comparison") or compare_systems(per_query_df)
+    paired_comp = summary.get("comparison") or compare_systems(per_query_df)
     overall = paired_comp.get("overall") or {}
     by_tier = paired_comp.get("by_tier") or {}
     sys_summaries = summary.get("system_summaries") or {}
+    extraction_metrics = summary.get("extraction_metrics")
 
     out_dir.mkdir(parents=True, exist_ok=True)
     o_rows = _plot_o2_o3_o4(overall, hmeta, degraded_count, out_dir)
     tier_rows = _plot_by_tier(by_tier, hmeta, degraded_count, out_dir)
     safety_rows = _plot_safety_and_hazards(clean_records, sys_summaries, hmeta, degraded_count, out_dir)
     latency_rows = _plot_latency(clean_records, hmeta, degraded_count, out_dir)
-    _write_tables_md(out_dir, hmeta, degraded_count, o_rows, tier_rows, safety_rows, latency_rows)
+    _write_tables_md(out_dir, hmeta, degraded_count, extraction_metrics, o_rows, tier_rows, safety_rows, latency_rows)
 
     return {
         "meta": hmeta,
