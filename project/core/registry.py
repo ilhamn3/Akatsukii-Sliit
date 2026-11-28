@@ -174,6 +174,8 @@ def build_graph(
                 exhausted_target = END if raw_exhausted in ("__end__", "END") else raw_exhausted
 
                 def route_safety(state: BlackboardState) -> str:
+                    if state.get("abstained"):
+                        return "exhausted"
                     if state.get("safety_approved"):
                         return "approve"
                     loop_count = int(state.get("safety_loop_count", 0))
