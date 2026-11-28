@@ -12,12 +12,12 @@
 ## 1. Progress tracker
 
 <!-- PROGRESS:START -->
-**Overall: 16 / 20 points · 80% complete**
+**Overall: 18.5 / 20 points · 92% complete**
 
 | WP | Title | Weight | Earned | WP % |
 |---|---|---:|---:|---:|
-| WP2 | Synthetic data and test set | 12 | 10 | 83% |
-| WP8 | Human baseline study | 5 | 3.8 | 75% |
+| WP2 | Synthetic data and test set | 12 | 12 | 100% |
+| WP8 | Human baseline study | 5 | 4.2 | 85% |
 | WP9 | Documentation (Tharshanth's part) | 3 | 2.2 | 75% |
 <!-- PROGRESS:END -->
 
@@ -28,19 +28,19 @@
 | ID | Subtask | Pts | Due | Done % |
 |---|---|---|---|---|
 | 2.1 | Fault catalogue (~40 failure modes) with hazards across 5 machine types | 3 | 23 Nov | 100% |
-| 2.2 | Seeded generator script (reproducible) | 2 | 23 Nov | 75% |
-| 2.3 | ~400 repair episodes, 12 technicians, spoken-style narratives, ground-truth labels | 2 | 24 Nov | 75% |
-| 2.4 | Audio subset for the speech-to-text path | 1 | 26 Nov | 75% |
-| 2.5 | 60 held-out queries in 4 tiers, gold answers, dev split, frozen with hash | 2 | 24 Nov | 75% |
+| 2.2 | Seeded generator script (reproducible) | 2 | 23 Nov | 100% |
+| 2.3 | ~400 repair episodes, 12 technicians, spoken-style narratives, ground-truth labels | 2 | 24 Nov | 100% |
+| 2.4 | Audio subset for the speech-to-text path | 1 | 26 Nov | 100% |
+| 2.5 | 60 held-out queries in 4 tiers, gold answers, dev split, frozen with hash | 2 | 24 Nov | 100% |
 | 2.6 | Expanded stores for scalability tests (100 / 400 / 2,000 records) | 1 | 26 Nov | 100% |
-| 2.7 | Synthetic-data disclosure text | 1 | 29 Nov | 75% |
+| 2.7 | Synthetic-data disclosure text | 1 | 29 Nov | 100% |
 
 #### WP8 – Human baseline study (5 pts)
 
 | ID | Subtask | Pts | Due | Done % |
 |---|---|---|---|---|
-| 8.1 | Consent form and study protocol | 1 | 26 Nov | 75% |
-| 8.2 | Recruit at least 5 volunteers | 1 | 27 Nov | 75% |
+| 8.1 | Consent form and study protocol | 1 | 26 Nov | 100% |
+| 8.2 | Recruit at least 5 volunteers | 1 | 27 Nov | 100% |
 | 8.3 | Timed answers and manual extraction runs | 2 | 28 Nov | 75% |
 | 8.4 | Anonymised, shuffled answers prepared for blind grading | 1 | 28 Nov | 75% |
 
@@ -186,6 +186,7 @@ One PR per row, small and focused. Branch from `main`, title format `[WP<N>] wha
 | #55 | 29 Nov | [Docs] PROJECT_DETAILS.md and synthetic-data disclosure | 2.7 (0->75%) | docs/SYNTHETIC_DATA.md (what is synthetic, how it was generated, what is not, who checked it, limitations, rebuild commands; first added in #28). PROJECT_DETAILS section 2.2 corrected to the generated figures and 2.4 added; section 4.3 rows for Tharshanth's T1-T8 work (T1 from the original claude.ai chat, Opus 5.5), the human-study results, the blind set (already run; set 2 being prepared) and the packet B AI arm (tool not recorded); Ilham's and Kajanan's Antigravity use and Ilham's Claude use named; duplicate packet B row removed; section 4.1 primary LLM corrected to gemini-3.5-flash-lite. Kavibarath's rows (Codex, Claude Code, Groq) confirmed by him, named, and one missing row added (background-noise flag, #47/#48 follow-ups) | 71% -> 75% | Ilham MM |
 | #60 | 29 Nov | [Docs] Credit 9.3 for #55 | 9.3 (0->75%) | #55 (T8) covered subtasks 9.3 and 2.7, but its log row only raised 2.7. 9.3 done-when is met by #55: all four members' AI tools declared in PROJECT_DETAILS 4.3 (each confirmed by the member, each row naming who used the tool), runtime models in 4.1 corrected, no secrets; approved and merged by Ilham. Tracker fix only, no other changes | 75% -> 79% | Kajanan K |
 | #62 | 29 Nov | [WP8] Blind grading sheet with frozen run 1 system answers; 2.4 audio check | 8.4 (75%, no change), 2.4 (50->75%) | 2.4 (meant for #60, which merged before that commit): the pending Agent 1 check is done in docs/AUDIO_CAPTURE_EVAL.md (Kavibarath, 28 Nov), Agent 1 / local Whisper base on all 12 clips with WER per clip; stores and sizes already done in #19. Sheet rebuilt with the final benchmark run 1 outputs (results/bench/final, tag v0.95-test-run1): 60 human, 60 multi-agent and 60 baseline answers, shuffled under random IDs, grouped by query; key in private/ only. build_grading.py now reads the harness raw files as they are: latency_ms, the last row per query/run (same rule as the benchmark report; 8 retried multi-agent queries), and cause_2/cause_3 from alternative_hypotheses so systems get the same three cause slots as humans; 1 new test, 48 data tests pass. Labelled "frozen run 1 (pre-fix)" in grading/README.md. Review fix (Ilham): citation IDs and refusal flags moved off the sheet into the private key and graded_answers.csv (system refusal, abstained and escalated kept separate); README lists the remaining style hints (22 "(no steps)" system rows); new leak test; unblind round-trip checked on a made-up graded copy; 49 data tests pass | 79% -> 80% | Kajanan K |
-| #64 | 29 Nov | [Docs] Ethics: record that no review was done | 8.1 (75%, no change here) | The team has no supervisor or ethics contact, so the "check with the supervisor" placeholders are replaced with the real situation: protocol section 9 (no ethics review requested or done; low-risk study; consent after the sessions, see 11b), checklist item and session-script checkbox removed, PROJECT_DETAILS 4.3 T5-T6 row updated. Docs only | 80% -> 80% | Ilham MM |
+| #63 | 29 Nov | [Docs] Review pass: Done % after review | 2.2, 2.3, 2.4, 2.5, 2.7, 8.1, 8.2 | 2.2, 2.3: #16 and #17 (seed 42 rebuild test, ground truth validated). 2.4: 12 clips and manifest hashes (project/data/audio/), Agent 1 WER run in #44. 2.5: FROZEN.sha256 passes (build_test_set.py --verify). 2.7: #55, docs/SYNTHETIC_DATA.md. 8.2: five participants, written consent recorded in #53. 8.1: done-when is the consent form and protocol, both exist (#18); the missing ethics review is disclosed as a limitation in protocol section 9 and PROJECT_DETAILS 4.3 (#64), not hidden | 80% -> 92% | Ilham MM (in place of Kajanan K) |
+| #64 | 29 Nov | [Docs] Ethics: record that no review was done | 8.1 (75%, no change here) | The team has no supervisor or ethics contact, so the "check with the supervisor" placeholders are replaced with the real situation: protocol section 9 (no ethics review requested or done; low-risk study; consent after the sessions, see 11b), checklist item and session-script checkbox removed, PROJECT_DETAILS 4.3 T5-T6 row updated. Docs only | 92% -> 92% | Ilham MM |
 
 *Example row:* `| #4 | 22 Nov | [WP1] Repo scaffold and Pydantic schemas | 1.1 (0->100%), 1.2 (0->100%) | Folder structure, .gitignore, schemas | 0% -> 17% | Kavibarath S |` *(delete this example line if you copy it).*
