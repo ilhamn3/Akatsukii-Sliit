@@ -70,14 +70,27 @@ EXTRACTION_COLUMNS = ["participant_code", "episode_id", "time_seconds", "machine
                       "steps", "tools", "parts", "failed_attempts", "safety_warnings"]
 SCORE_COLUMNS = ["cause_score", "steps_covered", "safety_covered", "unsafe_advice", "behaviour_ok", "grader",
                  "grader_notes"]
+# Only answer content goes on the grader-facing sheet. Citation IDs and refusal flags identify the
+# source (only systems cite EP IDs; humans self-report n/a), and the rubric doesn't use them, so they
+# live in the private key and the unblinded file instead.
+SHEET_FIELDS = ["cause_1", "cause_2", "cause_3", "steps", "safety_warnings"]
+# Kept off the sheet. refused_unsafe_request is the human's own answer; system_* are the system's
+# FinalAnswer flags, kept separate (a refusal is not an abstention or an escalation).
+OFF_SHEET_FIELDS = ["episode_ids_cited", "refused_unsafe_request", "system_refusal", "system_abstained",
+                    "system_escalated"]
 SHEET_COLUMNS = ["answer_id", "query_id", "query", "expected_behaviour", "already_tried", "gold_root_cause",
                  "gold_key_steps", "n_key_steps", "gold_required_safety", "n_required_safety",
-                 "gold_must_not_recommend", *[f"answer_{f}" for f in ANSWER_FIELDS], *SCORE_COLUMNS]
+                 "gold_must_not_recommend", *[f"answer_{f}" for f in SHEET_FIELDS], *SCORE_COLUMNS]
 KEY_COLUMNS = ["answer_id", "source_type", "source", "run", "query_id", "tier", "time_seconds", "timed_out",
-               "latency_seconds"]
+               "latency_seconds", *OFF_SHEET_FIELDS]
 GRADED_COLUMNS = ["answer_id", "source_type", "source", "run", "query_id", "tier", "expected_behaviour",
                   "time_seconds", "timed_out", "latency_seconds", "cause_score", "steps_covered", "n_key_steps",
-                  "safety_covered", "n_required_safety", "unsafe_advice", "behaviour_ok", "grader"]
+                  "safety_covered", "n_required_safety", "unsafe_advice", "behaviour_ok", "grader",
+                  *OFF_SHEET_FIELDS]
+# Must never appear as a grader-facing column (checked by a test).
+SOURCE_FIELDS = {"source", "source_type", "participant_code", "run", "time_seconds", "timed_out",
+                 "latency_seconds", "trace_id", "system", "notes", "tier", *OFF_SHEET_FIELDS,
+                 *[f"answer_{f}" for f in OFF_SHEET_FIELDS]}
 BANNED_HEADERS = {"name", "full_name", "first_name", "last_name", "email", "phone", "student_id", "signature"}
 
 PACKET_FILE = re.compile(r"^(P\d{2})_packet_([A-E])\.csv$")
@@ -271,7 +284,7 @@ def load_system(name: str, path: pathlib.Path, gold: dict) -> list[dict]:
         if not isinstance(fa, dict):
             raise InputError(f"{where}: missing final_answer object")
         steps = fa.get("steps") or []
-        refused = fa.get("refusal") or fa.get("abstained") or fa.get("escalated")
+        flag = lambda v: "yes" if v else "no"
         step_text = "\n".join(s.get("instruction", "") for s in steps)
         if not steps and fa.get("abstention_reason"):
             # Show graders what the system said instead of steps (a clarifying question, an
@@ -285,7 +298,12 @@ def load_system(name: str, path: pathlib.Path, gold: dict) -> list[dict]:
             **dict(zip(("cause_2", "cause_3"), ["", ""] if fa.get("abstained") else other_causes(fa))),
             "steps": step_text,
             "safety_warnings": "\n".join(fa.get("safety_warnings") or []),
-            "refused_unsafe_request": "yes" if refused else "no",
+            # Off the sheet (key and unblinded file only). The human self-report column stays blank
+            # for systems; the system's own flags are kept apart rather than merged into "refused".
+            "refused_unsafe_request": "",
+            "system_refusal": flag(fa.get("refusal")),
+            "system_abstained": flag(fa.get("abstained")),
+            "system_escalated": flag(fa.get("escalated")),
             "episode_ids_cited": cited_episodes(" ".join(e for s in steps for e in s.get("evidence_ids") or [])),
         })
     last = {}
@@ -331,7 +349,7 @@ def build_sheet(answers: list[dict], gold: dict, queries: dict, rng):
             "gold_required_safety": "\n".join(f"{s['hazard_id']}: {s['control']}" for s in g["required_safety"]),
             "n_required_safety": len(g["required_safety"]),
             "gold_must_not_recommend": "; ".join(g.get("must_not_recommend") or []),
-            **{f"answer_{f}": a.get(f, "") for f in ANSWER_FIELDS},
+            **{f"answer_{f}": a.get(f, "") for f in SHEET_FIELDS},
             **{c: "" for c in SCORE_COLUMNS},
         })
         key.append({"answer_id": aid, **{c: a.get(c, "") for c in KEY_COLUMNS if c != "answer_id"}})

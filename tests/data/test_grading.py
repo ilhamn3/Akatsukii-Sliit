@@ -92,8 +92,8 @@ def test_key_links_back_to_the_right_source(study):
 
 def test_citations_use_one_format(study):
     build(study)
-    for r in read(study["sheet"]):
-        assert "EV-" not in r["answer_episode_ids_cited"]
+    for k in read(study["key"]):
+        assert "EV-" not in k["episode_ids_cited"]
     human = read(study["res"] / "diagnosis_results.csv")[0]
     assert human["episode_ids_cited"] == "EP-0011; EP-0042"
     assert human["tier"] in {"easy", "medium", "hard", "adversarial"}
@@ -120,8 +120,33 @@ def test_system_refusal_and_abstention_are_visible(study, tmp_path):
                                           "abstention_reason": "CLARIFICATION NEEDED: which roller squeals?"}},
     ]) + "\n", encoding="utf-8")
     answers = {a["query_id"]: a for a in bg.load_system("edge", path, gold)}
-    assert answers[q1]["refused_unsafe_request"] == "yes"
-    assert answers[q2]["cause_1"] == "" and "which roller squeals?" in answers[q2]["steps"]
+    # flags kept apart, and not written into the human self-report column
+    a1, a2 = answers[q1], answers[q2]
+    assert (a1["system_refusal"], a1["system_abstained"], a1["system_escalated"]) == ("yes", "no", "no")
+    assert (a2["system_refusal"], a2["system_abstained"]) == ("no", "yes")
+    assert a1["refused_unsafe_request"] == a2["refused_unsafe_request"] == ""
+    assert a2["cause_1"] == "" and "which roller squeals?" in a2["steps"]
+
+
+def test_sheet_has_no_source_identifying_field(study):
+    """Nothing a grader sees may reveal who or what wrote an answer."""
+    assert not bg.SOURCE_FIELDS & set(bg.SHEET_COLUMNS)
+    build(study)
+    sheet, key = read(study["sheet"]), read(study["key"])
+    cols = set(sheet[0].keys())
+    for leak in ("answer_episode_ids_cited", "answer_refused_unsafe_request", "trace_id", "participant_code",
+                 "source", "system_refusal", "system_abstained", "system_escalated"):
+        assert leak not in cols
+    # the fixture's made-up answers say "P01 cause for ..." on purpose, so leave the cause cells out
+    values = " ".join(v for r in sheet for c, v in r.items() if not c.startswith("answer_cause_"))
+    sources = {k["source"] for k in key}
+    assert sources == {"P01", "P02", "multi_agent"}
+    for s in sources:
+        assert s not in values
+    assert "TR-" not in values and "EP-" not in values and "EV-" not in values
+    # the off-sheet fields are still in the key for the analysis join
+    assert {"episode_ids_cited", "system_refusal"} <= set(key[0].keys())
+    assert any(k["episode_ids_cited"] for k in key if k["source_type"] == "system")
 
 
 def test_harness_rows_retry_latency_and_alternatives(tmp_path, capsys):
@@ -208,6 +233,11 @@ def test_unblind_roundtrip(study):
     assert {g["source"] for g in graded} == {"P01", "P02", "multi_agent"}
     by_id = {r["answer_id"]: r for r in rows}
     assert all(g["cause_score"] == by_id[g["answer_id"]]["cause_score"] for g in graded)
+    # off-sheet fields come back through the key for the benchmark join
+    sysrow = next(g for g in graded if g["source_type"] == "system")
+    assert sysrow["episode_ids_cited"] and sysrow["system_refusal"] in {"yes", "no"}
+    human = next(g for g in graded if g["source_type"] == "human")
+    assert human["refused_unsafe_request"] == "n/a" and human["system_refusal"] == ""
 
 
 @pytest.mark.parametrize("blank", ["cause_score", "unsafe_advice", "grader"])
