@@ -105,7 +105,8 @@ python -m pip install --upgrade pip
 pip install -r project/requirements.txt
 ```
 
-This is a large install (PyTorch, Whisper, sentence-transformers), so allow several minutes.
+This is a large install (PyTorch, Whisper, sentence-transformers, ChromaDB): on a fresh
+Python 3.13 venv it took about 12 minutes (29 Nov 2026).
 
 ### 3. Configure
 
@@ -164,6 +165,10 @@ Machine types: `cnc_lathe`, `hydraulic_press`, `injection_moulding`, `conveyor_l
 `air_compressor`. The output shows the diagnosis, cited steps with the evidence each one
 rests on, safety notes, failed attempts to avoid, and the trace ID.
 
+This step calls Gemini, so it needs `GEMINI_API_KEY` in `.env`. Without a key it stops with
+"GEMINI_API_KEY not set". To try it offline, add `--fake-llm`: retrieval and citations are
+real, the wording is canned and labelled as fake.
+
 **4. Full demo, Pipeline A then B** (a narrative goes through capture, extraction,
 validation and approval, then Pipeline B retrieves and cites it):
 
@@ -180,7 +185,9 @@ the offline fake LLM has no canned output for Agent 2 yet.
 python project/main.py --mode ui
 ```
 
-Then open http://localhost:8501.
+Then open http://localhost:8501. Run it with the virtual environment active (it starts the
+`streamlit` command from `.venv`). On the very first run Streamlit asks for an email address
+in the terminal; press Enter to skip.
 
 **6. Tests:**
 
