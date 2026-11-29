@@ -155,3 +155,29 @@ and checks a permission from `project/portal/rbac.py` first.
 - `list_escalations(conn, principal, *, log_path=None)` (`issue:triage`): tickets with the Reviewer decision joined in; open first, newest first.
 - `set_escalation_status(conn, principal, *, ticket_id, trace_id, ticket_timestamp, status, reason, log_path=None)` (`issue:triage`): `status` is `"acknowledged"`, `"resolved"` or `"dismissed"`; reason required; the ticket must exist in the log. Keyed on ticket ID + trace ID + timestamp, because ticket IDs repeat.
 - Every write goes through `project.portal.db.audit()`. None of these tables is read by retrieval, the KnowledgeStore or the benchmark.
+
+---
+
+## 4. Portal Foundation, Chat & Admin Services (`project/portal/`)
+
+All portal services accept `(conn, principal, ...)` (or `(principal, ...)` for read-only store/trace services), enforce `project.portal.rbac.require(principal, <permission>)` on entry, and log state changes via `project.portal.db.audit()`.
+
+### Foundation (`storage.py`, `db.py`, `auth.py`, `rbac.py`)
+
+- `storage.py`: `validate_portal_storage_root(...)` and `validate_portal_knowledge_store(...)` enforce isolated `PORTAL_STORAGE_ROOT` and `FACTORY_MEMORY_STORAGE` directories and raise `StorageGuardError` if either is unset or overlaps `.local-data/store`, `FACTORY_MEMORY_BENCHMARK_STORE`, `.factory_memory`, or each other.
+- `db.py`: `get_portal_db(...)` opens `portal.sqlite3` with `PRAGMA foreign_keys = ON`, `WAL`, and `busy_timeout = 5000`; `ensure_schema(conn)` initializes `schema_version`, `portal_audit`, and all service tables; `audit(conn, principal, action, target, details)` records portal events.
+- `auth.py`: `create_user`, `login(...) -> Principal`, `deactivate_user` (demo-grade `scrypt` hashes, lockout counters, last-admin protection).
+- `rbac.py`: `ROLE_PERMISSIONS`, `has_permission(principal, permission)`, `require(principal, permission)`. Three fixed roles: `Worker`, `Reviewer`, `Admin` (`Admin` has no `review:*` permissions).
+
+### Worker & Admin Services (`project/portal/services/`)
+
+- `chat_log.py`: `log_chat(conn, principal, *, trace_id, query, machine_id=None, asset_id=None, result=None)` (`chat:ask`), `list_for_user(conn, principal, *, limit=50)` (`chat:ask`).
+- `feedback.py`: `submit_feedback(conn, principal, *, trace_id, helpful=None, repair_outcome=None, note=None)` (`feedback:submit`; verifies `trace_id` belongs to `principal.user_id` in `chat_log`; never read by retrieval).
+- `dashboard.py`: `worker_dashboard(conn, principal)` (`chat:ask`).
+- `users.py`: `list_users`, `create_user` (min 8-char password), `assign_role`, `deactivate_user`, `activate_user`, `reset_password` (`admin:users`; blocks demoting/deactivating the last active `Admin`).
+- `monitoring.py`: `get_monitoring_stats(principal, *, log_path=None)` (`admin:monitor`; cached trace stats over real UI runs only, filtering out test/eval/stub/fake-LLM rows).
+- `admin_stats.py`: `get_admin_dashboard(conn, principal, ...)` and `run_consistency_check(principal, ...)` (`admin:dashboard`, read-only), `list_audit_log(conn, principal, ...)` (`admin:audit`), `get_settings_info(principal)` (`admin:settings`, non-secret metadata only).
+
+### Submissions & Review Services (Kavibarath — placeholder)
+
+- *(Placeholder for Kavibarath to document `submissions.py` and `review.py` contracts if additional details are needed beyond `docs/UI.md`.)*
