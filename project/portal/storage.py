@@ -94,8 +94,8 @@ def validate_portal_knowledge_store(
         env_val = os.getenv("FACTORY_MEMORY_STORAGE", "").strip()
         if not env_val:
             raise StorageGuardError(
-                "FACTORY_MEMORY_STORAGE is not set. Run `python scripts/portal_prepare.py` "
-                "to prepare an isolated portal store and export FACTORY_MEMORY_STORAGE."
+                "FACTORY_MEMORY_STORAGE is not set. Run `python scripts/setup_portal_demo.py` "
+                "(see the README Portal section) to prepare an isolated portal store and export FACTORY_MEMORY_STORAGE."
             )
         candidate = Path(env_val)
     else:
@@ -120,7 +120,7 @@ def validate_portal_knowledge_store(
             raise StorageGuardError(
                 f"Refusing to start portal: FACTORY_MEMORY_STORAGE ({candidate.resolve()}) "
                 f"overlaps forbidden path ({forb_path.resolve()}). "
-                "Run `python scripts/portal_prepare.py` to create a separate portal store."
+                "Run `python scripts/setup_portal_demo.py` (see the README Portal section) to create a separate portal store."
             )
 
     return candidate.resolve()
