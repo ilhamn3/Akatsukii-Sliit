@@ -362,3 +362,6 @@ Every AI model, service and AI coding assistant used is declared in
 [docs/PROJECT_DETAILS.md](docs/PROJECT_DETAILS.md#4-third-party-components-models--ai-tools-disclosure).
 
 Developed for the Innodata AI Catalyst '26 University Track.
+
+
+Demo video: https://youtu.be/76MdBmL-BE0
