@@ -188,6 +188,20 @@ def login(
     return principal
 
 
+def refresh_principal(conn: sqlite3.Connection, principal: Principal) -> Optional[Principal]:
+    """The session's account as it is now: None if deleted or deactivated, else its current role.
+
+    The portal calls this on every run, so a deactivation or role change takes effect in an
+    open session instead of at the next sign-in.
+    """
+    row = conn.execute(
+        "SELECT id, username, role, is_active FROM users WHERE id = ?", (principal.user_id,)
+    ).fetchone()
+    if row is None or not row["is_active"] or row["username"] != principal.username:
+        return None
+    return Principal(user_id=int(row["id"]), username=row["username"], role=row["role"])
+
+
 def deactivate_user(
     conn: sqlite3.Connection,
     username: str,

@@ -23,6 +23,12 @@ except Exception:
     pass
 
 
+STATUS_LABELS = {
+    "extracting": "Extracting", "extraction_failed": "Extraction failed", "pending": "Pending review",
+    "under_review": "Under review", "approved": "Approved", "rejected": "Rejected", "resubmitted": "Resubmitted",
+}
+
+
 def main() -> None:
     principal: Optional[Principal] = st.session_state.get("principal")
     try:
@@ -41,8 +47,12 @@ def main() -> None:
         conn.close()
 
     st.subheader("Quick Actions")
-    for act in data["quick_actions"]:
-        st.text(f"• {act}")
+    ui_dir = Path(__file__).resolve().parents[1]
+    for label, page in data["quick_actions"]:
+        try:
+            st.page_link(str(ui_dir / page), label=label)
+        except Exception:  # Page not registered in this run (e.g. opened on its own in a test).
+            st.text(f"• {label}")
 
     c1, c2 = st.columns(2)
     with c1:
@@ -50,8 +60,10 @@ def main() -> None:
         sub = data["submissions"]
         if sub["status"] == "ok":
             st.metric("Total Submissions", sub["total"])
+            if sub.get("unseen"):
+                st.success(f"{sub['unseen']} new reviewer decision(s): see My Submissions.")
             for k, v in sorted(sub["counts"].items()):
-                st.text(f"{k}: {v}")
+                st.text(f"{STATUS_LABELS.get(k, k)}: {v}")
         else:
             st.info(sub["message"])
 

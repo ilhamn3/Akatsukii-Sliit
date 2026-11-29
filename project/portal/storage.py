@@ -80,6 +80,34 @@ def portal_db_path(storage_root: Optional[Path | str] = None) -> Path:
     return get_portal_storage_root(storage_root) / "portal.sqlite3"
 
 
+def _forbidden_knowledge_roots() -> list[Path]:
+    roots = [DEFAULT_BENCHMARK_STORE, DEFAULT_KNOWLEDGE_STORE]
+    extra = os.getenv("FACTORY_MEMORY_BENCHMARK_STORE")
+    if extra:
+        roots.append(Path(extra))
+    return [r if r.is_absolute() else ROOT / r for r in roots]
+
+
+def assert_knowledge_path_allowed(path: Path | str) -> None:
+    """Refuse a KnowledgeStore/ReviewQueue file the portal must never read or write.
+
+    Forbidden: anything in a `.local-data/store` folder (the benchmark store; on some machines
+    `.local-data` sits beside the repository rather than inside it, so the repo-relative
+    DEFAULT_BENCHMARK_STORE does not cover it), the folder named by
+    `FACTORY_MEMORY_BENCHMARK_STORE`, and the repo-local default `.factory_memory`.
+    """
+    folder = Path(path).resolve().parent
+    if folder.name == "store" and folder.parent.name == ".local-data":
+        raise StorageGuardError(
+            f"Refusing to use the benchmark store from the portal: {folder}. "
+            "Run `python scripts/setup_portal_demo.py` (see the README Portal section) to create a separate portal store.")
+    for blocked in _forbidden_knowledge_roots():
+        if _paths_overlap(folder, blocked):
+            raise StorageGuardError(
+                f"Refusing to use {folder} from the portal (overlaps {blocked.resolve()}). "
+                "Run `python scripts/setup_portal_demo.py` (see the README Portal section) to create a separate portal store.")
+
+
 def validate_portal_knowledge_store(
     store_root: Optional[Path | str] = None,
     *,
@@ -88,7 +116,10 @@ def validate_portal_knowledge_store(
     """Validate that FACTORY_MEMORY_STORAGE is explicitly set to an isolated portal store.
 
     Refuses to start if unset, if it overlaps `.local-data/store`,
-    `FACTORY_MEMORY_BENCHMARK_STORE`, `.factory_memory`, or the portal root.
+    `FACTORY_MEMORY_BENCHMARK_STORE`, `.factory_memory`, or the portal root, or if the store or
+    queue it implies sits in a `.local-data/store` folder anywhere (see
+    `assert_knowledge_path_allowed`). Chat, Knowledge Search and the review pages all read this
+    store, and every KnowledgeStore read writes an audit row there.
     """
     if store_root is None:
         env_val = os.getenv("FACTORY_MEMORY_STORAGE", "").strip()
@@ -123,4 +154,12 @@ def validate_portal_knowledge_store(
                 "Run `python scripts/setup_portal_demo.py` (see the README Portal section) to create a separate portal store."
             )
 
+    # KnowledgeStore and ReviewQueue live at <root>/store and <root>/review.
+    assert_knowledge_path_allowed(candidate / "store" / "repairs.sqlite3")
+    assert_knowledge_path_allowed(candidate / "review" / "review_queue.sqlite3")
     return candidate.resolve()
+
+
+def validate_knowledge_storage_root() -> Path:
+    """Alias of `validate_portal_knowledge_store()` for the current FACTORY_MEMORY_STORAGE."""
+    return validate_portal_knowledge_store()

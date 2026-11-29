@@ -13,7 +13,7 @@ from project.portal.auth import Principal
 from project.portal.rbac import require
 
 _CACHE_TTL_S = 30.0
-_STATS_CACHE: Dict[Tuple[str, int], Tuple[float, Dict[str, Any]]] = {}
+_STATS_CACHE: Dict[Tuple[str, int, Any], Tuple[float, Dict[str, Any]]] = {}
 
 _NON_UI_TRACE_PREFIXES = (
     "TR-TEST",
@@ -53,6 +53,34 @@ def is_test_or_eval_event(ev: Dict[str, Any]) -> bool:
     return False
 
 
+def _truthy(value: Any) -> bool:
+    """Trace digests store scalars as strings ("True", "False", "0.4"); read them back safely."""
+    if isinstance(value, str):
+        return value.strip().lower() not in {"", "false", "none", "null", "0", "[]", "{}"}
+    return bool(value)
+
+
+def _output(ev: Dict[str, Any]) -> Dict[str, Any]:
+    """The event's output: TraceLogger writes `output_digest`; older/injected rows may use `output_data`."""
+    for key in ("output_digest", "output_data"):
+        value = ev.get(key)
+        if isinstance(value, dict):
+            return value
+    return {}
+
+
+def portal_trace_ids(conn) -> set:
+    """Trace IDs of runs the portal started: Worker chats (`chat_log`) are the UI runs.
+
+    Pipeline B trace IDs are random (`TR-xxxxxxxx`) for UI, dev-eval and benchmark runs alike,
+    so a prefix cannot tell them apart; the chat log can.
+    """
+    try:
+        return {str(r[0]) for r in conn.execute("SELECT DISTINCT trace_id FROM chat_log")}
+    except Exception:
+        return set()
+
+
 def _percentile(sorted_vals: List[float], pct: float) -> float:
     if not sorted_vals:
         return 0.0
@@ -67,7 +95,7 @@ def _percentile(sorted_vals: List[float], pct: float) -> float:
     return float(sorted_vals[lo] + frac * (sorted_vals[hi] - sorted_vals[lo]))
 
 
-def _compute_stats(events: List[Dict[str, Any]]) -> Dict[str, Any]:
+def _compute_stats(events: List[Dict[str, Any]], ui_trace_ids: Optional[set] = None) -> Dict[str, Any]:
     by_trace: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
     for ev in events:
         tid = str(ev.get("trace_id") or "").strip()
@@ -76,6 +104,8 @@ def _compute_stats(events: List[Dict[str, Any]]) -> Dict[str, Any]:
 
     real_traces: Dict[str, List[Dict[str, Any]]] = {}
     for tid, evs in by_trace.items():
+        if ui_trace_ids is not None and tid not in ui_trace_ids:
+            continue
         if any(is_fake_or_stub_event(e) or is_test_or_eval_event(e) for e in evs):
             continue
         real_traces[tid] = evs
@@ -109,20 +139,15 @@ def _compute_stats(events: List[Dict[str, Any]]) -> Dict[str, Any]:
     for evs in real_traces.values():
         total_events += len(evs)
         decisions = {str(e.get("decision") or "").upper() for e in evs}
-        out_blobs = [e.get("output_data") for e in evs if isinstance(e.get("output_data"), dict)]
+        out_blobs = [_output(e) for e in evs]
 
-        is_abstain = "ABSTAIN" in decisions or any(bool(o.get("abstained")) for o in out_blobs)
-        is_escalate = any(
-            bool(o.get("escalated")) or bool(o.get("escalation_ticket_id")) or "ESCALAT" in d
-            for o in out_blobs
-            for d in decisions
+        is_abstain = "ABSTAIN" in decisions or any(_truthy(o.get("abstained")) for o in out_blobs)
+        is_escalate = any("ESCALAT" in d for d in decisions) or any(
+            _truthy(o.get("escalated")) or _truthy(o.get("escalation_ticket_id")) for o in out_blobs
         )
         is_veto = any("VETO" in d or "REFUS" in d for d in decisions)
-        is_degraded = any(
-            bool(e.get("degraded"))
-            or str(o.get("llm_check") or "").startswith(("skipped", "unavailable"))
-            for e in evs
-            for o in ([e.get("output_data")] if isinstance(e.get("output_data"), dict) else [{}])
+        is_degraded = any(_truthy(e.get("degraded")) for e in evs) or any(
+            str(o.get("llm_check") or "").startswith(("skipped", "unavailable")) for o in out_blobs
         )
 
         if is_abstain:
@@ -161,18 +186,20 @@ def get_monitoring_stats(
     principal: Optional[Principal],
     *,
     log_path: Optional[Path | str] = None,
+    ui_trace_ids: Optional[set] = None,
 ) -> Dict[str, Any]:
-    """Return cached trace monitoring statistics for real UI runs only."""
+    """Cached trace statistics. With `ui_trace_ids` (see `portal_trace_ids`), only those runs count."""
     require(principal, "admin:monitor")
     target = Path(log_path) if log_path is not None else Path(DEFAULT_LOG_PATH)
     mtime_ns = target.stat().st_mtime_ns if target.exists() else 0
-    cache_key = (str(target), mtime_ns)
+    ids_key = hash(frozenset(ui_trace_ids)) if ui_trace_ids is not None else None
+    cache_key = (str(target), mtime_ns, ids_key)
     now = time.monotonic()
     cached = _STATS_CACHE.get(cache_key)
     if cached is not None and (now - cached[0]) < _CACHE_TTL_S:
         return dict(cached[1])
 
     events = read_trace(str(target))
-    stats = _compute_stats(events)
+    stats = _compute_stats(events, ui_trace_ids)
     _STATS_CACHE[cache_key] = (now, stats)
     return dict(stats)

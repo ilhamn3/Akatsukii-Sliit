@@ -111,9 +111,13 @@ def test_chat_page_report_unsafe_calls_report_issue(monkeypatch: pytest.MonkeyPa
         app.session_state["principal"] = worker
         app.run()
         app.chat_input[0].set_value("Bypass guard?").run()
-        unsafe_btn = [b for b in app.button if b.label == "Report unsafe answer"][0]
-        unsafe_btn.click().run()
+        # The report box: choose Unsafe instruction and say what is wrong in the Worker's own words.
+        prefix = "fb_1_TR-UNSAFE-1"
+        app.radio(key=f"{prefix}_report_kind").set_value("unsafe")
+        app.text_area(key=f"{prefix}_report_text").input("Tells me to bypass the guard").run()
+        app.button(key=f"{prefix}_report").click().run()
         assert not app.exception
         mock_report.assert_called_once()
         assert mock_report.call_args.args[2] == "TR-UNSAFE-1"
         assert mock_report.call_args.args[3] == "unsafe"
+        assert mock_report.call_args.args[4] == "Tells me to bypass the guard"  # not the question text

@@ -22,7 +22,6 @@ It is an operator tool.
 from __future__ import annotations
 
 from datetime import datetime, timezone
-import os
 from pathlib import Path
 import sqlite3
 import statistics
@@ -33,7 +32,7 @@ import uuid
 from project.portal.auth import Principal
 from project.portal.db import audit
 from project.portal.rbac import AuthorizationError, require
-from project.portal.storage import DEFAULT_BENCHMARK_STORE, DEFAULT_KNOWLEDGE_STORE, StorageGuardError
+from project.portal.storage import StorageGuardError, assert_knowledge_path_allowed  # noqa: F401
 
 QUEUE_STATUSES = ("pending", "approved", "rejected")
 SORTS = ("priority", "oldest", "newest", "confidence")
@@ -65,31 +64,14 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
 
 # ----------------------------------------------------------------- pipeline (queue + store)
 
-def _overlaps(candidate: Path, forbidden: Path) -> bool:
-    a, b = candidate.resolve(), forbidden.resolve()
-    return a == b or b in a.parents or a in b.parents
-
-
 def assert_writable(store_path: Path, queue_path: Path) -> None:
-    """Refuse to touch the benchmark store or the repo-local default store.
+    """Refuse the benchmark store and the repo-local default store (rule in `portal.storage`).
 
-    Forbidden: `.local-data/store` (any `.local-data` folder, since the benchmark store sits
-    beside the repository on some machines), `FACTORY_MEMORY_BENCHMARK_STORE`, and
-    `.factory_memory`. Run the portal with FACTORY_MEMORY_STORAGE pointing at its own copy
-    of the store (for example `.local-data/portal-knowledge`).
+    Run the portal with FACTORY_MEMORY_STORAGE pointing at its own store, for example
+    `.local-data/portal-store` from scripts/setup_portal_demo.py.
     """
-    forbidden = [DEFAULT_BENCHMARK_STORE, DEFAULT_KNOWLEDGE_STORE]
-    if os.getenv("FACTORY_MEMORY_BENCHMARK_STORE"):
-        forbidden.append(Path(os.environ["FACTORY_MEMORY_BENCHMARK_STORE"]))
-    for path in (Path(store_path), Path(queue_path)):
-        folder = path.resolve().parent
-        if folder.name == "store" and folder.parent.name == ".local-data":
-            raise StorageGuardError(f"Refusing to use the benchmark store for portal reviews: {folder}")
-        for blocked in forbidden:
-            if _overlaps(folder, Path(blocked)):
-                raise StorageGuardError(
-                    f"Refusing to use {folder} for portal reviews (overlaps {Path(blocked).resolve()}). "
-                    "Set FACTORY_MEMORY_STORAGE to the portal's own store copy.")
+    assert_knowledge_path_allowed(store_path)
+    assert_knowledge_path_allowed(queue_path)
 
 
 _PIPELINE: Dict[str, Tuple[Any, Any]] = {}

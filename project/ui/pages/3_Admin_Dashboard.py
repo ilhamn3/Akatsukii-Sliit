@@ -15,7 +15,7 @@ if str(ROOT) not in sys.path:
 from project.portal.auth import Principal  # noqa: E402
 from project.portal.db import ensure_schema, get_portal_db  # noqa: E402
 from project.portal.rbac import AuthorizationError, require  # noqa: E402
-from project.portal.services import admin_stats  # noqa: E402
+from project.portal.services import admin_stats, monitoring  # noqa: E402
 
 try:
     st.set_page_config(page_title="Admin Dashboard", page_icon="📊", layout="wide")
@@ -37,6 +37,7 @@ def main() -> None:
     try:
         ensure_schema(conn)
         data = admin_stats.get_admin_dashboard(conn, principal)
+        ui_ids = monitoring.portal_trace_ids(conn)
     finally:
         conn.close()
 
@@ -68,6 +69,23 @@ def main() -> None:
         else:
             st.metric("Pending Reviews", "unavailable")
             st.text(f"Status: {p['status']}")
+
+    st.divider()
+    st.subheader("Agent & Safety Headlines")
+    st.caption("Portal chat runs only (traces in the chat log); fake-LLM, test, evaluation and benchmark runs "
+               "are excluded. Details on the Agent & Safety Monitor page.")
+    try:
+        stats = monitoring.get_monitoring_stats(principal, ui_trace_ids=ui_ids)
+        h = st.columns(5)
+        h[0].metric("Real chat runs", stats["total_runs"])
+        h[1].metric("Safety veto / refusal", stats["vetoed_count"])
+        h[2].metric("Escalated", stats["escalated_count"])
+        h[3].metric("Abstained", stats["abstained_count"])
+        h[4].metric("Latency p50 (ms)", f"{stats['latency_p50_ms']:.0f}")
+        if not stats["has_data"]:
+            st.text(stats["status_message"])
+    except Exception as exc:
+        st.text(f"Agent statistics unavailable: {exc}")
 
     st.divider()
     st.subheader("Store & Queue Consistency Check (Read-Only)")

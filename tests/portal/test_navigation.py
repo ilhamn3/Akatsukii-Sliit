@@ -77,6 +77,7 @@ def test_login_and_role_based_navigation(monkeypatch: pytest.MonkeyPatch, tmp_pa
             "Roadmap",
         ]
         assert pages_for_principal(r) == [
+            "Reviewer Dashboard",
             "Review Queue",
             "Review History",
             "Approved Knowledge",

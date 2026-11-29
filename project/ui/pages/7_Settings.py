@@ -33,9 +33,16 @@ def main() -> None:
 
     st.title("⚙️ Portal Settings (Read-Only)")
     info = admin_stats.get_settings_info(principal)
-    st.text(f"Storage root name: {info['storage_root_name']}")
+    st.caption("Read-only during the benchmark period. Secrets and API keys are never shown.")
+    st.text(f"Portal storage root: {info['storage_root_name']}")
+    st.text(f"Knowledge store root (FACTORY_MEMORY_STORAGE): {info.get('knowledge_root_name') or 'not set'}")
     st.text(f"Portal schema version: {info['schema_version']}")
-    st.text(f"Configured model: {info['model_name']}")
+    st.text(f"LLM: {info['model_name']}")
+    if info.get("fake_llm"):
+        st.warning("FACTORY_FAKE_LLM=1: answers and extractions use the offline fake LLM.")
+    st.subheader("Thresholds (project/core/config.yaml)")
+    for key, value in (info.get("thresholds") or {}).items():
+        st.text(f"{key}: {value}")
 
 
 main()

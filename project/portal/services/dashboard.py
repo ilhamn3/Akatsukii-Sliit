@@ -31,16 +31,21 @@ def worker_dashboard(
             raise AttributeError("my_submissions not available")
         try:
             items = my_subs_fn(conn, principal)
-        except TypeError:
-            items = my_subs_fn(principal)
-        counts = dict(Counter(str(it.get("status") or "unknown") for it in (items or [])))
-        submissions_info = {"status": "ok", "counts": counts, "total": sum(counts.values())}
-    except (ModuleNotFoundError, AttributeError):
+        except Exception as exc:  # e.g. the review queue cannot be opened: show it, do not crash.
+            items = None
+            submissions_info = {"status": "unavailable", "message": f"Submissions unavailable: {exc}",
+                                "counts": {}, "total": 0, "unseen": 0}
+        if items is not None:
+            counts = dict(Counter(str(it.get("status") or "unknown") for it in items))
+            submissions_info = {"status": "ok", "counts": counts, "total": sum(counts.values()),
+                                "unseen": sum(1 for it in items if it.get("unseen"))}
+    except (ModuleNotFoundError, AttributeError, ImportError):
         submissions_info = {
             "status": "unavailable",
             "message": "available after the submissions service lands",
             "counts": {},
             "total": 0,
+            "unseen": 0,
         }
 
     # Open issue reports (lazy import)
@@ -61,11 +66,14 @@ def worker_dashboard(
             "open_count": 0,
         }
 
+    # (label, page file under project/ui) for the dashboard's links.
     quick_actions = [
-        "Ask Troubleshooting Assistant (Chat)",
-        "Search Knowledge Base",
-        "My Issue Reports",
-        "View Portal Roadmap",
+        ("Ask the troubleshooting assistant (Chat)", "chat_page.py"),
+        ("Submit knowledge from a repair", "pages/13_Submit_Knowledge.py"),
+        ("My submissions and reviewer feedback", "pages/14_My_Submissions.py"),
+        ("Search the knowledge base", "pages/8_Knowledge_Search.py"),
+        ("My issue reports", "pages/10_My_Reports.py"),
+        ("Portal roadmap", "pages/12_Roadmap.py"),
     ]
 
     return {

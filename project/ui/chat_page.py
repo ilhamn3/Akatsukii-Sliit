@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import html
-import importlib
 from pathlib import Path
 import sys
 import time
@@ -28,7 +27,7 @@ from project.core import api as core_api  # noqa: E402
 from project.portal.auth import Principal  # noqa: E402
 from project.portal.db import ensure_schema, get_portal_db  # noqa: E402
 from project.portal.rbac import AuthorizationError, require  # noqa: E402
-from project.portal.services import chat_log, feedback  # noqa: E402
+from project.portal.services import chat_log, feedback, issues, knowledge  # noqa: E402
 
 try:
     st.set_page_config(page_title="Factory Memory — Chat", page_icon="🏭", layout="wide")
@@ -52,10 +51,11 @@ _OUTCOME_LABELS = {
 
 
 def _provenance_badge(verified_by: Optional[str]) -> str:
+    """Same rule as Knowledge Search; `run_query` reports 'unknown' when a record carries no name."""
     vb = str(verified_by or "").strip()
-    if vb.startswith("synthetic-generator"):
-        return "seeded synthetic"
-    return "reviewer-approved"
+    if not vb or vb.lower() == "unknown":
+        return "provenance unknown"
+    return knowledge.provenance_badge(vb)["badge"]
 
 
 def _esc(text: Any) -> str:
@@ -82,26 +82,6 @@ def _render_flag_banners(flags: Dict[str, Any]) -> None:
         st.warning(f"LLM safety oversight unavailable (`{_esc(llm_check)}`): deterministic rules only.")
 
 
-def _submit_issue_report(principal: Principal, trace_id: str, kind: str, query_text: str) -> None:
-    try:
-        issues_mod = importlib.import_module("project.portal.services.issues")
-        report_fn = getattr(issues_mod, "report_issue", None)
-        if callable(report_fn):
-            conn = get_portal_db()
-            try:
-                ensure_schema(conn)
-                report_fn(conn, principal, trace_id, kind, query_text)
-                st.success(f"Reported ({kind}) for review.")
-            finally:
-                conn.close()
-        else:
-            st.info("Issue reporting is being added")
-    except ModuleNotFoundError:
-        st.info("Issue reporting is being added")
-    except Exception as exc:
-        st.error(str(exc))
-
-
 def _render_feedback_controls(
     *,
     principal: Principal,
@@ -115,7 +95,7 @@ def _render_feedback_controls(
         return
 
     st.caption("Feedback and reports are stored for review only and never change retrieval.")
-    c1, c2, c3, c4 = st.columns(4)
+    c1, c2 = st.columns(2)
     with c1:
         if st.button("Helpful", key=f"{key_prefix}_helpful"):
             conn = get_portal_db()
@@ -138,12 +118,22 @@ def _render_feedback_controls(
                 st.error(str(exc))
             finally:
                 conn.close()
-    with c3:
-        if st.button("Report incorrect answer", key=f"{key_prefix}_report"):
-            _submit_issue_report(principal, trace_id, "incorrect", query_text)
-    with c4:
-        if st.button("Report unsafe answer", key=f"{key_prefix}_report_unsafe"):
-            _submit_issue_report(principal, trace_id, "unsafe", query_text)
+    with st.expander("Report this answer"):
+        # The report text is the Worker's own explanation (not the question): reviewers already get
+        # the question and answer as a snapshot from the chat log.
+        kind = st.radio("Problem", ["incorrect", "unsafe"], key=f"{key_prefix}_report_kind", horizontal=True,
+                        format_func=lambda k: "Incorrect answer" if k == "incorrect" else "Unsafe instruction")
+        why = st.text_area("What is wrong?", key=f"{key_prefix}_report_text")
+        if st.button("Send report", key=f"{key_prefix}_report", disabled=not why.strip()):
+            conn = get_portal_db()
+            try:
+                ensure_schema(conn)
+                issues.report_issue(conn, principal, trace_id, kind, why)
+                st.success("Reported for review. Follow it in My Reports.")
+            except Exception as exc:
+                st.error(str(exc))
+            finally:
+                conn.close()
 
     outcome_choice = st.selectbox(
         "Repair outcome",
@@ -232,7 +222,8 @@ def show_answer(result: Dict[str, Any], elapsed_s: Optional[float] = None) -> No
             cit_str = " " + " ".join(f"`{_esc(c)}`" for c in cits) if cits else ""
             st.markdown(f"{num}. {inst}{cit_str}")
 
-    hypotheses = final_ans.get("hypotheses") or result.get("hypotheses") or []
+    # FinalAnswer names this field `alternative_hypotheses` (project/core/schemas.py).
+    hypotheses = final_ans.get("alternative_hypotheses") or final_ans.get("hypotheses") or []
     if hypotheses:
         st.markdown("**Diagnostic Hypotheses** *(confidence: model-estimated, uncalibrated)*:")
         for hyp in hypotheses:

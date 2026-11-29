@@ -71,6 +71,9 @@ def test_vertical_slice_end_to_end(monkeypatch: pytest.MonkeyPatch, tmp_path: Pa
             pass
 
     TraceLogger._instance = None
+    # RetrievalNode keeps one HybridRetriever per process, bound to the store that was the default
+    # when an earlier test built it; without this reset the run can answer from another store.
+    monkeypatch.setattr("project.core.stubs.retrieval_node._RETRIEVER_CACHE", {})
     core_api.clear_api_caches()
     monkeypatch.setattr("project.store.embeddings.MiniLMEmbedder", _SliceEmbedder)
 
@@ -192,3 +195,89 @@ def test_vertical_slice_end_to_end(monkeypatch: pytest.MonkeyPatch, tmp_path: Pa
     # 7. Assert benchmark/real store files are unchanged
     assert _dir_sha256_manifest(bench_dir) == before_bench
     assert _dir_sha256_manifest(default_store_dir) == before_default
+
+
+# ---------------------------------------------------------------- Trace Viewer page step
+
+from streamlit.testing.v1 import AppTest
+
+from project.core import trace as core_trace
+from project.portal.services import knowledge
+from tests.validation_helpers import HashEmbedder
+
+TRACE_VIEWER = Path(__file__).resolve().parents[2] / "project" / "ui" / "pages" / "2_Trace_Viewer.py"
+FORM = {
+    "machine_type": "conveyor_line",
+    "asset_id": "CNV-02",
+    "symptoms": ["return belt squeals at start-up", "belt edge frayed on the drive side"],
+    "root_cause": "seized return idler bearing",
+    "steps": ["Lock out and tag out the conveyor drive", "Replace the seized return idler",
+              "Run the belt empty and listen for the squeal"],
+    "safety_precautions": ["Lock out the drive before touching the belt"],
+    "outcome": "belt ran quietly for a full shift",
+}
+
+
+@pytest.fixture
+def slice_env(monkeypatch, isolated_portal_env):
+    monkeypatch.setenv("FACTORY_FAKE_LLM", "1")
+    embedder = HashEmbedder()
+    monkeypatch.setattr("project.store.knowledge_store.get_cached_embedder", lambda **_: embedder)
+    monkeypatch.setattr(review, "_PIPELINE", {})
+    monkeypatch.setattr(knowledge, "_STORE", None)
+    # RetrievalNode keeps one HybridRetriever per process, bound to whatever store was the default
+    # when an earlier test built it; start this run on the temp store.
+    monkeypatch.setattr("project.core.stubs.retrieval_node._RETRIEVER_CACHE", {})
+    core_api.clear_api_caches()
+    # The Trace Viewer reads the default log path; point it at this test's trace file.
+    monkeypatch.setattr(core_trace, "DEFAULT_LOG_PATH", core_trace.TraceLogger.get_instance().log_path)
+    yield
+    core_api.clear_api_caches()
+
+
+def test_vertical_slice_admin_opens_the_run_in_the_trace_viewer_page(slice_env):
+    """Same path with the portal defaults (nothing injected), ending on the real Trace Viewer page."""
+    conn = get_portal_db()
+    ensure_schema(conn)
+    create_user(conn, "worker1", "pw-worker-1", "Worker")
+    create_user(conn, "reviewer1", "pw-reviewer-1", "Reviewer")
+    create_user(conn, "admin1", "pw-admin-1", "Admin")
+    worker = login(conn, "worker1", "pw-worker-1")
+    reviewer = login(conn, "reviewer1", "pw-reviewer-1")
+    admin = login(conn, "admin1", "pw-admin-1")
+
+    # 1-2. Worker submits; A2 and A3 run and queue it.
+    sub = submissions.submit(conn, worker, FORM)
+    assert sub["status"] == "pending_review", sub
+
+    # 3. Reviewer claims, corrects and approves (through the unchanged ReviewQueue.approve).
+    review.claim(conn, reviewer, sub["queue_item_id"])
+    detail = review.item_detail(conn, reviewer, sub["queue_item_id"])
+    corrections = review.corrections_from_edits(detail["item"], {
+        **detail["fields"], "root_cause": "seized return idler bearing (no grease since install)"})
+    episode = review.approve_with_corrections(conn, reviewer, sub["queue_item_id"], corrections)
+    assert submissions.status_of(conn, sub["id"]) == "approved"
+    evidence_id = episode["record"]["evidence_id"]
+
+    # 4. Worker asks; Pipeline B retrieves and cites the new record.
+    result = core_api.run_query("return belt squeals at start-up and the belt edge is frayed",
+                                machine_type="conveyor_line", worker_id=worker.username)
+    assert result["error"] is None, result["error"]
+    cited = {ev["evidence_id"] for ev in result["evidence"]}
+    assert evidence_id in cited, result["evidence"]
+    hit = next(ev for ev in result["evidence"] if ev["evidence_id"] == evidence_id)
+    assert hit["verified_by"] == "reviewer1"
+    chat_log.log_chat(conn, worker, trace_id=result["trace_id"], query="return belt squeals",
+                      machine_id="conveyor_line", result=result)
+
+    # 5. Admin opens that run in the Trace Viewer ("UI runs only" = runs in the chat log).
+    app = AppTest.from_file(str(TRACE_VIEWER), default_timeout=30)
+    app.session_state["principal"] = admin
+    app.run()
+    app.selectbox[1].select("UI runs only").run()
+    assert result["trace_id"] in app.selectbox[2].options
+    app.selectbox[2].select(result["trace_id"]).run()
+    assert not app.exception
+    agents = set(app.dataframe[0].value["agent"])
+    assert {"DiagnosticAgent", "RetrievalNode", "SafetyAgent"} <= agents
+    conn.close()

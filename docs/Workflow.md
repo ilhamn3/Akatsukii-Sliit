@@ -55,6 +55,14 @@ flowchart TD
 `scripts/demo_e2e.py` runs the whole of Pipeline A on one synthetic narrative, approves it,
 then asks Pipeline B a question that should retrieve it.
 
+In the portal, a Worker's **Submit Knowledge** form is turned into a text capture
+(`project/portal/text_capture.py`) and goes through the same agents 2 and 3 into the review queue
+(`project/portal/services/submissions.py`). A Reviewer claims the item, may correct any field,
+and approves or rejects it through the unchanged `ReviewQueue.approve` / `reject`
+(`project/portal/services/review.py`); approval runs agent 4 and publishes to the store. Nobody
+can review their own submission, and the reviewer recorded is the signed-in account. Nothing a
+Worker submits is retrievable until it is approved.
+
 ---
 
 ## 3. Pipeline B: assist
@@ -145,7 +153,7 @@ Viewer page (`project/ui/pages/2_Trace_Viewer.py`, Admin-only via `admin:trace_v
 
 | Checkpoint | When | Who | Status |
 |---|---|---|---|
-| 1. Review queue | Every extracted draft, before it can be stored | A named reviewer (maintenance lead) approves, corrects or rejects | Working (`project/store/review_queue.py` + `project/ui/pages/1_Review_Queue.py`) |
+| 1. Review queue | Every extracted draft, before it can be stored | A named reviewer (maintenance lead) approves, corrects or rejects | Working (`project/store/review_queue.py`). Portal: Reviewer claims the item first, corrects any field, approves or rejects with a reason; reviewer = signed-in account; no self-review (`project/portal/services/review.py`, `project/ui/pages/1_Review_Queue.py`). Worker submissions enter here from Submit Knowledge |
 | 2. Safety escalation | Safety still objects after 2 revisions | Safety officer or senior technician, from the ticket in `logs/escalations.jsonl` | Ticket written by A8. Portal: Reviewers acknowledge, resolve or dismiss each ticket occurrence with a required reason on the Issues & Escalations page (`project/portal/services/issues.py`); the log itself is only read |
 | 3. Repair feedback | After a junior technician tries the guidance | The technician reports worked, partly worked or failed | Portal: stored from the Chat page (`project/portal/services/feedback.py`), for review only. A "Failed" outcome offers a manual `"Draft submission from failed outcome"` prefill button (`st.session_state["prefill_submission"]`); nothing is queued automatically |
 | 4. Issue reports | A Worker thinks an answer was incorrect or unsafe | A Reviewer triages (unsafe first) and resolves or dismisses with a reason | Portal: My Reports and Issues & Escalations pages (`project/portal/services/issues.py`). The report keeps a snapshot of the answer the Worker saw |

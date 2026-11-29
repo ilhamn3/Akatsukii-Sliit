@@ -40,6 +40,7 @@ PAGE_ROLE_MATRIX = {
     PAGES_DIR / "10_My_Reports.py": {"Worker"},
     PAGES_DIR / "13_Submit_Knowledge.py": {"Worker"},
     PAGES_DIR / "14_My_Submissions.py": {"Worker"},
+    PAGES_DIR / "15_Reviewer_Dashboard.py": {"Reviewer"},
     PAGES_DIR / "1_Review_Queue.py": {"Reviewer"},
     PAGES_DIR / "12_Review_History.py": {"Reviewer"},
     PAGES_DIR / "9_Approved_Knowledge.py": {"Reviewer"},
@@ -76,7 +77,7 @@ def test_navigation_titles_exact_per_role():
             "Submit Knowledge", "My Submissions", "Roadmap",
         }
         assert set(pages_for_principal(r)) == {
-            "Review Queue", "Review History", "Approved Knowledge",
+            "Reviewer Dashboard", "Review Queue", "Review History", "Approved Knowledge",
             "Issues & Escalations", "Roadmap",
         }
         assert set(pages_for_principal(a)) == {

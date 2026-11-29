@@ -20,7 +20,20 @@ try:
 except Exception:
     pass
 
+# Same list as the Implemented / Planned table in docs/UI.md.
+IMPLEMENTED_ITEMS = [
+    "Demo-grade sign-in, three fixed roles, role-based pages; storage guard (never the benchmark store)",
+    "Chat with chat log, helpful / not helpful, repair outcome, report incorrect or unsafe answer",
+    "Worker Dashboard, Knowledge Search (seeded vs reviewer-approved badge), My Reports",
+    "Submit Knowledge (text, through Agent 2 and Agent 3) and My Submissions with reviewer feedback",
+    "Reviewer Dashboard, Review Queue (claim, correct, approve or reject; no self-approval), Review History",
+    "Approved Knowledge with provenance; Issues & Escalations (reason required)",
+    "Admin Dashboard, Users & Roles, Agent & Safety Monitor, Audit Log, Settings (read-only), Trace Viewer",
+    "End-to-end vertical slice test and role-permission tests",
+]
+
 PLANNED_ITEMS = [
+    "Audio recording submissions in the portal (Agent 1 exists; CPU Whisper is slow inside a request)",
     "Saved unpublished correction drafts with multiple versions",
     "Archiving or marking knowledge outdated (changes retrieval; needs a test that results are identical when nothing is archived)",
     "Image and document attachments",
@@ -28,7 +41,7 @@ PLANNED_ITEMS = [
     "Per-machine reviewer scope and two-person approval",
     "Editable settings",
     "Recording the store revision in run_meta.json",
-    "Isolating test fixtures from the real logs/",
+    "Isolating every test from the real logs/ (portal and UI tests are isolated; Agent 8 writes escalation tickets to a fixed path in a frozen file)",
 ]
 
 
@@ -41,7 +54,12 @@ def main() -> None:
         st.stop()
         return
 
-    st.title("🗺️ Portal Roadmap (Planned, Not Built)")
+    st.title("🗺️ Portal Roadmap")
+    st.subheader("Implemented")
+    for item in IMPLEMENTED_ITEMS:
+        st.text(f"• {item}")
+
+    st.divider()
     st.subheader("Planned, not built")
     for item in PLANNED_ITEMS:
         st.text(f"• {item}")
