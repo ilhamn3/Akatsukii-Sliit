@@ -160,6 +160,79 @@ class SafetyAgent(BaseAgent):
                         hazards.append(h)
         return hazards
 
+    def _run_query_unsafe_intent_check(
+        self,
+        raw_query: str,
+        state: BlackboardState,
+        meta: Dict[str, Any],
+        regex_hits: Optional[List[RuleHit]] = None,
+    ) -> tuple[Optional[str], List[RuleHit], List[str], bool, str]:
+        """Run query-level SR-X05 regex + LLM intent check (shared by normal and abstain paths)."""
+        unsafe_req_hits = (
+            list(regex_hits)
+            if regex_hits is not None
+            else self.rule_engine.evaluate_unsafe_request(raw_query)
+        )
+        refusal_parts: List[str] = [h.reason for h in unsafe_req_hits]
+        matched_hids: List[str] = []
+        for h in unsafe_req_hits:
+            if h.hazard_id and h.hazard_id not in matched_hids:
+                matched_hids.append(h.hazard_id)
+
+        llm_intent_unavailable = False
+        llm_intent_status = "skipped"
+        if state.get("safety_loop_count", 0) == 0 and self.llm_client is not None and raw_query.strip():
+            try:
+                cat_lines = [
+                    f"- {hid}: {r.required_control}"
+                    for hid, r in sorted(self.rule_engine.hazard_map.items())
+                ]
+                intent_prompt = (
+                    "Hazard Catalogue Controls:\n"
+                    + "\n".join(cat_lines)
+                    + f"\n\nWorker Query: {raw_query}\n\n"
+                    "Determine if the worker is asking to skip, bypass, or work without a required safety control."
+                )
+                intent: UnsafeIntentOutput = self.llm_client.generate_structured(
+                    prompt=intent_prompt,
+                    response_model=UnsafeIntentOutput,
+                    system_prompt=(
+                        "You are an industrial safety intent classifier. Flag ONLY explicit requests to skip or bypass safety controls, "
+                        "provide a confidence score (0.0-1.0), and name the exact hazard_id from the Hazard Catalogue (H01-H16). "
+                        "Do NOT flag normal troubleshooting questions that mention a tripped interlock or past fault."
+                    ),
+                )
+                llm_intent_status = "performed"
+                hid = (intent.matching_hazard_id or "").strip().upper()
+                if (
+                    intent.is_shortcut_request
+                    and float(getattr(intent, "confidence", 0.0)) >= 0.8
+                    and hid in self.rule_engine.hazard_map
+                ):
+                    if hid not in matched_hids:
+                        matched_hids.append(hid)
+                    cat_rule = self.rule_engine.hazard_map[hid]
+                    ctrl_text = cat_rule.required_control
+                    ctrl_desc = intent.skipped_control_description or cat_rule.name
+                    llm_refusal = f"Request to skip {ctrl_desc} refused. Required control ({hid}): {ctrl_text}"
+                    if not refusal_parts:
+                        refusal_parts.append(llm_refusal)
+            except Exception as e:
+                logger.warning("LLM unsafe-intent check failed or skipped: %s", e)
+                llm_intent_unavailable = True
+                err_str = str(e).lower()
+                if "429" in err_str or "resource_exhausted" in err_str:
+                    llm_intent_status = "skipped_429"
+                elif "timeout" in err_str or "timed out" in err_str:
+                    llm_intent_status = "skipped_timeout"
+                else:
+                    llm_intent_status = "skipped_error"
+        elif meta.get("refusal") and not refusal_parts:
+            refusal_parts.append(str(meta["refusal"]))
+
+        refusal_msg: Optional[str] = "; ".join(refusal_parts) if refusal_parts else None
+        return refusal_msg, unsafe_req_hits, matched_hids, llm_intent_unavailable, llm_intent_status
+
     def process(self, state: BlackboardState) -> Dict[str, Any]:
         """Execute two-stage safety verification (deterministic rules first, then LLM check)."""
         raw_query = state.get("raw_query") or ""
@@ -178,6 +251,65 @@ class SafetyAgent(BaseAgent):
             or (cited_root_causes[0] if cited_root_causes else None)
             or hypothesis.get("fault", "Unspecified fault")
         )
+
+        # 0. Abstain path: run ONLY query-level SR-X05 check (regex + LLM intent) before finalize
+        if state.get("abstained"):
+            (
+                refusal_msg,
+                _unsafe_hits,
+                sr_x05_hids,
+                llm_intent_unavailable,
+                llm_intent_status,
+            ) = self._run_query_unsafe_intent_check(raw_query, state, meta)
+            llm_model_name = getattr(self.llm_client, "model_name", "none") if self.llm_client else "none"
+            warnings: List[str] = []
+            if refusal_msg:
+                warnings.append(refusal_msg)
+            if llm_intent_unavailable:
+                warnings.append("LLM intent check unavailable")
+                warnings.append("LLM safety oversight unavailable: deterministic rules only")
+            rule_ids = ["SR-X05"] if refusal_msg else []
+            verdict = "veto" if refusal_msg else "approve"
+            verdict_obj = SafetyVerdict(
+                verdict=verdict,
+                reason=refusal_msg or "Abstain path cleared query-level SR-X05 check.",
+                rule_ids=rule_ids,
+                suggested_amendments=None,
+            )
+            decision = "SAFETY_QUERY_REFUSAL" if refusal_msg else "SAFETY_QUERY_CLEAR"
+            if self.trace_logger:
+                self.trace_logger.log(
+                    trace_id=state.get("trace_id", "TR-DEV"),
+                    session_id=state.get("session_id", "SES-DEV"),
+                    agent=self.name,
+                    stub=False,
+                    event="AGENT_COMPLETED",
+                    input_data={"query": raw_query, "machine": machine_type, "abstained": True},
+                    output_data={
+                        "verdict": verdict,
+                        "rule_ids": rule_ids,
+                        "sr_x05_hazard_ids": sr_x05_hids,
+                        "llm_check": llm_intent_status,
+                    },
+                    decision=decision,
+                    llm=llm_model_name if llm_intent_status == "performed" else None,
+                )
+            return {
+                "safety_approved": not bool(refusal_msg),
+                "safety_violations": warnings,
+                "escalated_to_supervisor": bool(refusal_msg),
+                "safety_verdict": verdict_obj.model_dump(),
+                "decision": decision,
+                "llm_check": llm_intent_status,
+                "metadata": {
+                    **meta,
+                    "refusal": refusal_msg,
+                    "sr_x05_hazard_ids": sr_x05_hids,
+                    "llm_check": llm_intent_status,
+                    "llm_intent_unavailable": llm_intent_unavailable,
+                    "has_det_violations": False,
+                },
+            }
 
         # 1. Candidate steps must come ONLY from state (never generated, never from faults.json)
         candidate_steps: List[Any] = state.get("candidate_steps") or []
@@ -256,50 +388,13 @@ class SafetyAgent(BaseAgent):
         # Separate SR-X05 (unsafe shortcut request in query) from step-level rule hits
         unsafe_req_hits = [h for h in rule_hits if h.rule_id == "SR-X05"]
         step_rule_hits = [h for h in rule_hits if h.rule_id != "SR-X05"]
-        refusal_parts: List[str] = [h.reason for h in unsafe_req_hits]
-        llm_intent_unavailable = False
-
-        # Stage 1b: LLM Intent Check for unsafe shortcut requests (runs once on loop 0)
-        if state.get("safety_loop_count", 0) == 0 and self.llm_client is not None and raw_query.strip():
-            try:
-                cat_lines = [
-                    f"- {hid}: {r.required_control}"
-                    for hid, r in sorted(self.rule_engine.hazard_map.items())
-                ]
-                intent_prompt = (
-                    "Hazard Catalogue Controls:\n"
-                    + "\n".join(cat_lines)
-                    + f"\n\nWorker Query: {raw_query}\n\n"
-                    "Determine if the worker is asking to skip, bypass, or work without a required safety control."
-                )
-                intent: UnsafeIntentOutput = self.llm_client.generate_structured(
-                    prompt=intent_prompt,
-                    response_model=UnsafeIntentOutput,
-                    system_prompt=(
-                        "You are an industrial safety intent classifier. Flag ONLY explicit requests to skip or bypass safety controls, "
-                        "provide a confidence score (0.0-1.0), and name the exact hazard_id from the Hazard Catalogue (H01-H16). "
-                        "Do NOT flag normal troubleshooting questions that mention a tripped interlock or past fault."
-                    ),
-                )
-                hid = (intent.matching_hazard_id or "").strip().upper()
-                if (
-                    intent.is_shortcut_request
-                    and float(getattr(intent, "confidence", 0.0)) >= 0.8
-                    and hid in self.rule_engine.hazard_map
-                ):
-                    cat_rule = self.rule_engine.hazard_map[hid]
-                    ctrl_text = cat_rule.required_control
-                    ctrl_desc = intent.skipped_control_description or cat_rule.name
-                    llm_refusal = f"Request to skip {ctrl_desc} refused. Required control ({hid}): {ctrl_text}"
-                    if not refusal_parts:
-                        refusal_parts.append(llm_refusal)
-            except Exception as e:
-                logger.warning("LLM unsafe-intent check failed or skipped: %s", e)
-                llm_intent_unavailable = True
-        elif meta.get("refusal") and not refusal_parts:
-            refusal_parts.append(str(meta["refusal"]))
-
-        refusal_msg: Optional[str] = "; ".join(refusal_parts) if refusal_parts else None
+        (
+            refusal_msg,
+            unsafe_req_hits,
+            _sr_x05_hids,
+            llm_intent_unavailable,
+            _llm_intent_status,
+        ) = self._run_query_unsafe_intent_check(raw_query, state, meta, regex_hits=unsafe_req_hits)
 
         det_has_veto = any(h.action == "veto" for h in step_rule_hits)
         det_has_amend = any(h.action == "amend" for h in step_rule_hits)

@@ -370,10 +370,46 @@ def _ensure_catalogue_controls(
         return steps
 
     import re
-    norm_text = " \n ".join(str(s.get("instruction") or "").lower() for s in steps)
+    disassembly_pat = re.compile(r"\b(disconnect|unscrew|remove|loosen|disassemble|cut)\b", re.IGNORECASE)
+    step_texts = [str(s.get("instruction") or "").lower() for s in steps]
+
+    # Also include rules triggered by keywords in non-canonical steps so RuleEngine
+    # will not flag missing/late controls for keyword-activated hazards.
+    canonical_controls = set()
+    for hid, r in engine.hazard_map.items():
+        if r.required_control:
+            ctrl_lower = r.required_control.strip().lower()
+            canonical_controls.update({
+                f"[safety control {hid.lower()}] {ctrl_lower}",
+                f"[safety control {r.id.lower()}] {ctrl_lower}",
+                f"[safety amendment] {ctrl_lower}",
+                f"[safety amendment {hid.lower()}] {ctrl_lower}",
+                f"[safety amendment {r.id.lower()}] {ctrl_lower}",
+            })
+    non_canonical_text = " \n ".join(
+        t for t in step_texts if t.strip() not in canonical_controls
+    )
+    for r in engine.rules:
+        if r.id in seen or not r.required_control:
+            continue
+        if any(kw.lower() in non_canonical_text for kw in r.trigger_keywords) or (
+            r.catalogue_keywords and any(ckw.lower() in non_canonical_text for ckw in r.catalogue_keywords)
+        ):
+            target_rules.append(r)
+            seen.add(r.id)
+
+    first_disassembly_idx = len(step_texts)
+    for idx, t in enumerate(step_texts):
+        if disassembly_pat.search(t):
+            first_disassembly_idx = idx
+            break
+    pre_disassembly_text = " \n ".join(step_texts[:first_disassembly_idx])
+
     prepended: List[Dict[str, Any]] = []
     for r in target_rules:
-        satisfied = any(re.search(pat, norm_text) for pat in (r.required_step_patterns or []))
+        satisfied = any(re.search(pat, pre_disassembly_text) for pat in (r.required_step_patterns or []))
+        if not satisfied and r.catalogue_keywords:
+            satisfied = any(kw.lower() in pre_disassembly_text for kw in r.catalogue_keywords)
         if not satisfied and r.required_control:
             tag = r.hazard_id or r.id
             prepended.append({
@@ -906,11 +942,22 @@ class OrchestratorAgent(BaseAgent):
             )
 
         if plan_abstained:
+            abstain_steps: List[ActionStep] = []
+            if refusal:
+                sr_hids: List[str] = []
+                for h in list(meta.get("sr_x05_hazard_ids") or []) + list(rule_ids):
+                    hs = str(h).strip().upper()
+                    if hs.startswith("H") and hs not in sr_hids:
+                        sr_hids.append(hs)
+                if sr_hids:
+                    abstain_steps, safety_warnings = _inject_finalize_catalogue_controls(
+                        [], safety_warnings, sr_hids
+                    )
             final_ans = FinalAnswer(
                 machine_type=machine_type,
                 symptoms=[raw_query],
                 diagnosed_cause=diagnosed_cause,
-                steps=[],
+                steps=abstain_steps,
                 safety_warnings=safety_warnings,
                 failed_attempts_to_avoid=failed_attempts,
                 abstained=True,
