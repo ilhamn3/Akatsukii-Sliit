@@ -33,6 +33,10 @@ def pages_for_principal(principal: Principal) -> List[Any]:
         pages.append(st.Page(str(UI_DIR / "pages" / "8_Knowledge_Search.py"), title="Knowledge Search", icon="📚"))
     if has_permission(principal, "issue:report"):
         pages.append(st.Page(str(UI_DIR / "pages" / "10_My_Reports.py"), title="My Reports", icon="🚩"))
+    if has_permission(principal, "submission:create"):
+        pages.append(st.Page(str(UI_DIR / "pages" / "13_Submit_Knowledge.py"), title="Submit Knowledge", icon="🛠️"))
+    if has_permission(principal, "submission:view_own"):
+        pages.append(st.Page(str(UI_DIR / "pages" / "14_My_Submissions.py"), title="My Submissions", icon="📬"))
     if has_permission(principal, "review:view"):
         pages.append(
             st.Page(
@@ -42,6 +46,8 @@ def pages_for_principal(principal: Principal) -> List[Any]:
                 default=not pages,
             )
         )
+    if has_permission(principal, "review:view"):
+        pages.append(st.Page(str(UI_DIR / "pages" / "12_Review_History.py"), title="Review History", icon="🗂️"))
     if has_permission(principal, "review:view") and has_permission(principal, "knowledge:view"):
         pages.append(st.Page(str(UI_DIR / "pages" / "9_Approved_Knowledge.py"), title="Approved Knowledge", icon="✅"))
     if has_permission(principal, "issue:triage"):

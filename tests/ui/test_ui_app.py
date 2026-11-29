@@ -155,45 +155,8 @@ def test_chat_renders_refusal_escalation_error_and_flag_banners(monkeypatch, tmp
         assert "KnowledgeStore offline" in err_text
 
 
-def test_review_queue_renders_and_approves_via_api():
-    pending = [
-        {
-            "item_id": "REV-001",
-            "status": "pending",
-            "priority": "low_confidence",
-            "confidence": 0.62,
-            "episode_id": "EP-0999",
-            "draft": {  # Same shape as ReviewItem.model_dump(mode="json"): facts live under extraction.
-                "review_reasons": ["awaiting_validation"],
-                "missing_fields": [],
-                "extraction": {
-                    "machine_type": {"value": "cnc_lathe", "sources": [{"segment_id": "S1", "quote": "lathe spindle hot"}]},
-                    "root_cause": {"value": "clogged chiller filter", "sources": [{"segment_id": "S2", "quote": "filter was blocked"}]},
-                    "outcome": {"value": "worked", "sources": [{"segment_id": "S3", "quote": "ran cool"}]},
-                    "symptoms": [{"value": "spindle hot", "sources": [{"segment_id": "S1", "quote": "spindle hot"}]}],
-                    "steps": [{"value": "Clean chiller filter", "sources": [{"segment_id": "S2", "quote": "cleaned filter"}]}],
-                    "safety_warnings": [],
-                },
-            },
-            "report": {
-                "confidence": {"method": "rule_based_v1_uncalibrated"},
-                "issues": [
-                    {"code": "LOW_CONF", "severity": "warning", "field_path": "steps", "message": "Check step order"}
-                ]
-            },
-        }
-    ]
-    with patch("project.core.api.list_pending_reviews", return_value=pending), \
-         patch("project.core.api.approve_review_item", return_value={"episode_id": "EP-0999"}) as mock_app:
-        app = AppTest.from_file(str(REVIEW_PATH), default_timeout=APP_TIMEOUT_S).run()
-        assert not app.exception
-        assert any("REV-001" in s.value for s in app.subheader)
-        assert app.button(key="approve_REV-001").disabled  # Reviewer name is required, no default.
-        app.text_input(key="reviewer_name").input("senior-tech-1").run()
-        app.button(key="approve_REV-001").click().run()
-        mock_app.assert_called_once()
-        assert mock_app.call_args.kwargs["reviewer"] == "senior-tech-1"
-        assert any("EP-0999" in s.value for s in app.success)
+# The Review Queue page now calls project.portal.services.review (claim first, reviewer from the
+# signed-in account); its tests run against a real queue in tests/ui/test_review_page.py.
 
 
 def test_trace_viewer_renders_ordered_handoffs(tmp_path):
