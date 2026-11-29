@@ -82,7 +82,7 @@ Three fixed roles; per-user permission editing was rejected. **Admin has no appr
 | Review Queue (approve / reject with corrections) | Implemented (page from before the portal) |
 | Trace Viewer; Admin Dashboard (read-only metrics, consistency check); Users & Roles; Agent & Safety Monitor; Audit Log; Settings (read-only) | Implemented |
 | Knowledge Search, Approved Knowledge, My Reports, Issues & Escalations | Implemented |
-| Demo data and accounts script (`scripts/setup_portal_demo.py`) | In review (PR #77) |
+| Demo data and accounts script (`scripts/setup_portal_demo.py`) | Implemented |
 | Worker text submissions and My Submissions; reviewer claiming, self-approval block, full-field correction, Review History, reviewer workload | In progress (submissions and review services, not on `portal/main` yet) |
 | End-to-end vertical slice test (`tests/portal/test_vertical_slice.py`) | Written first; marked expected-to-fail until the submissions and review services land |
 | Audio submission in the portal | Planned (first to cut if time runs out) |
