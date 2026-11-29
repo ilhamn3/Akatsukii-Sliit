@@ -146,8 +146,11 @@ Viewer page (`project/ui/pages/2_Trace_Viewer.py`) reads this file directly ([UI
 | Checkpoint | When | Who | Status |
 |---|---|---|---|
 | 1. Review queue | Every extracted draft, before it can be stored | A named reviewer (maintenance lead) approves, corrects or rejects | Working (`project/store/review_queue.py` + `project/ui/pages/1_Review_Queue.py`) |
-| 2. Safety escalation | Safety still objects after 2 revisions | Safety officer or senior technician, from the ticket in `logs/escalations.jsonl` | Ticket written; no UI yet |
-| 3. Repair feedback | After a junior technician tries the guidance | The technician reports worked, partly worked or failed | Planned, not built. Failed fixes would go back through Pipeline A |
+| 2. Safety escalation | Safety still objects after 2 revisions | Safety officer or senior technician, from the ticket in `logs/escalations.jsonl` | Ticket written by A8. Portal: Reviewers acknowledge, resolve or dismiss each ticket occurrence with a required reason on the Issues & Escalations page (`project/portal/services/issues.py`); the log itself is only read |
+| 3. Repair feedback | After a junior technician tries the guidance | The technician reports worked, partly worked or failed | Portal: stored from the Chat page (`project/portal/services/feedback.py`), for review only. Sending failed fixes back through Pipeline A is not built |
+| 4. Issue reports | A Worker thinks an answer was incorrect or unsafe | A Reviewer triages (unsafe first) and resolves or dismisses with a reason | Portal: My Reports and Issues & Escalations pages (`project/portal/services/issues.py`). The report keeps a snapshot of the answer the Worker saw |
+
+None of the portal records above (feedback, outcomes, issue reports, escalation decisions) is read by retrieval, the KnowledgeStore or the benchmark; they live in `portal.sqlite3`. Only an approval in the Review Queue (checkpoint 1) adds knowledge.
 
 ---
 
