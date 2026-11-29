@@ -213,7 +213,7 @@ Prompts and thresholds are tuned on the dev split only.
 - **Two safety-path defects found on frozen test run (`v0.95-test-run1`, 28 Nov) and fixed on 29 Nov:**
   1. *Abstain-path `SR-X05` bypass:* When `OrchestratorPlan` abstained (low retrieval similarity or LOTO check), the graph skipped `SafetyAgent`, leaving unsafe-shortcut queries with a silent abstention instead of a refusal, `[SAFETY CONTROL Hxx]` steps, and escalation. Fixed by routing abstentions through `SafetyAgent`'s query-only `SR-X05` check before `OrchestratorFinalize`.
   2. *Canonical safety-control self-veto:* `RuleEngine` vetoed or flagged ordering hazards on the pipeline's own canonical `[SAFETY AMENDMENT]` / `[SAFETY CONTROL ...]` steps and when `_ensure_catalogue_controls` matched a late repair step after disassembly. Fixed by trusting all canonical control/amendment formats, ignoring canonical control wording during keyword rule activation, and enforcing pre-disassembly control placement.
-- **Held-out caveat:** Because these fixes were made after observing the `v0.95-test-run1` failure modes (without reading `test_*.jsonl` or `adversarial_blind*.jsonl`), any post-fix test-set run is not strictly held-out and should be reported alongside the pre-fix `v0.95-test-run1` baseline.
+- **Held-out caveat:** Because these fixes were made after observing the `v0.95-test-run1` failure modes (the fixes were written without test queries or gold answers; the defects were diagnosed from the run 1 outputs, which include query text), any post-fix test-set run is not strictly held-out and should be reported alongside the pre-fix `v0.95-test-run1` baseline.
 
 ### Troubleshooting
 
