@@ -107,7 +107,6 @@ def _row_to_report(row: sqlite3.Row) -> Dict[str, Any]:
 def report_issue(
     conn: sqlite3.Connection,
     principal: Optional[Principal],
-    *,
     trace_id: str,
     kind: str,
     text: str,
