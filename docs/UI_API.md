@@ -127,3 +127,31 @@ All helpers wrap `project.store.review_queue.ReviewQueue` and `KnowledgeStore`:
   Approves a pending item as `reviewer`, runs `verify()`, publishes via `GraphAgent (A4)` into `KnowledgeStore`, and returns the `VerifiedEpisode` dict.
 - `reject_review_item(item_id, *, reviewer, reason, trace_id=None, queue_db_path=None, store_db_path=None) -> dict`
   Marks a pending item as `rejected` with `reviewer` and `reason`, returning the updated `ReviewItem` dict.
+
+---
+
+## 3. Portal services: knowledge and issues (`project/portal/services/`)
+
+Portal pages call these services; they never import the store or the review queue (enforced by
+`tests/portal/test_no_direct_store_imports.py`). Every function takes the signed-in `Principal`
+and checks a permission from `project/portal/rbac.py` first.
+
+### `knowledge.py` (read-only, permission `knowledge:view`)
+
+- `search(principal, query=None, *, machine=None, asset=None, verified_after=None, verified_before=None, text=None, badge=None, limit=20, store=None) -> list[dict]`
+  With `query`, ranks records by symptom similarity (`KnowledgeStore.search_symptoms`; a similarity, not a confidence). Without it, lists records newest first. Filters run in memory: machine type, asset ID, verification date range, a phrase in the root cause or fix steps, and `badge`. No category filter.
+- `by_machine(principal, machine, *, store=None) -> list[dict]`
+- `record_detail(principal, episode_id, *, store=None) -> dict | None`: the record plus provenance (capture ID, source type and SHA-256, extraction model, prompt version, evidence spans, `reviewer_supplied_fields`, entity links).
+- `provenance_badge(verified_by) -> {"badge", "reviewer", "verified_by"}`: `"seeded synthetic"` when `verified_by` starts with "synthetic", otherwise `"reviewer-approved"` with the reviewer's name.
+- Uses the same `KnowledgeStore()` the chat answers from, opened once per process; `store=` lets tests inject one. Nothing is written to the store.
+
+### `issues.py` (tables `issue_reports`, `escalation_status` in `portal.sqlite3`)
+
+- `report_issue(conn, principal, trace_id, kind, text) -> int` (`issue:report`): `kind` is `"incorrect"` or `"unsafe"`; `text` must not be empty. The trace must be in the reporter's **own** `chat_log`; the report stores a snapshot of that answer (final answer with steps and safety warnings, evidence, refusal, escalation ticket ID, flags, query, machine).
+- `my_reports(conn, principal, *, limit=100)` (`issue:report`): the Worker's reports with status and the reviewer's reason.
+- `triage_list(conn, principal, *, status="open", limit=200)` (`issue:triage`): unsafe-instruction reports first, then oldest first; `status=None` for all.
+- `resolve(conn, principal, report_id, reason)` / `dismiss(...)` (`issue:triage`): a non-empty reason is required (also enforced by a `CHECK` constraint); only open reports can be closed.
+- `read_escalations(log_path=None)`: parses `logs/escalations.jsonl` read-only; malformed lines are skipped.
+- `list_escalations(conn, principal, *, log_path=None)` (`issue:triage`): tickets with the Reviewer decision joined in; open first, newest first.
+- `set_escalation_status(conn, principal, *, ticket_id, trace_id, ticket_timestamp, status, reason, log_path=None)` (`issue:triage`): `status` is `"acknowledged"`, `"resolved"` or `"dismissed"`; reason required; the ticket must exist in the log. Keyed on ticket ID + trace ID + timestamp, because ticket IDs repeat.
+- Every write goes through `project.portal.db.audit()`. None of these tables is read by retrieval, the KnowledgeStore or the benchmark.
