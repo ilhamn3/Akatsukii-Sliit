@@ -13,6 +13,7 @@ from typing import Iterable, Optional
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_PORTAL_STORAGE = ROOT / ".local-data" / "portal-demo"
 DEFAULT_BENCHMARK_STORE = ROOT / ".local-data" / "store"
+DEFAULT_KNOWLEDGE_STORE = ROOT / ".factory_memory"
 
 
 class StorageGuardError(RuntimeError):
@@ -44,7 +45,11 @@ def validate_portal_storage_root(
     if not candidate.is_absolute():
         candidate = ROOT / candidate
 
-    forbidden = list(forbidden_roots) if forbidden_roots is not None else [DEFAULT_BENCHMARK_STORE]
+    forbidden = (
+        list(forbidden_roots)
+        if forbidden_roots is not None
+        else [DEFAULT_BENCHMARK_STORE, DEFAULT_KNOWLEDGE_STORE]
+    )
     for env_var in ("FACTORY_MEMORY_STORAGE", "FACTORY_MEMORY_BENCHMARK_STORE"):
         extra = os.getenv(env_var)
         if extra:

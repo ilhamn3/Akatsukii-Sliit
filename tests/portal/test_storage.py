@@ -18,6 +18,9 @@ def test_refuses_benchmark_store_and_subdirectories():
         validate_portal_storage_root(".local-data/store")
 
     with pytest.raises(StorageGuardError):
+        validate_portal_storage_root(".factory_memory")
+
+    with pytest.raises(StorageGuardError):
         validate_portal_storage_root(DEFAULT_BENCHMARK_STORE)
 
     with pytest.raises(StorageGuardError):
@@ -53,6 +56,11 @@ def test_refuses_env_benchmark_store(monkeypatch: pytest.MonkeyPatch, tmp_path: 
     resolved = validate_portal_storage_root()
     assert resolved == DEFAULT_PORTAL_STORAGE.resolve()
     assert resolved != store_dir.resolve()
+
+    # (e) PORTAL_STORAGE_ROOT=.factory_memory -> StorageGuardError
+    monkeypatch.setenv("PORTAL_STORAGE_ROOT", ".factory_memory")
+    with pytest.raises(StorageGuardError):
+        validate_portal_storage_root()
 
 
 def test_allows_dedicated_portal_root(tmp_path: Path):
