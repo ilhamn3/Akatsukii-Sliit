@@ -67,6 +67,13 @@ def test_report_stores_answer_snapshot_shown_to_reviewer(portal):
     assert "trace_events" not in snap
 
 
+def test_chat_page_positional_call_works(portal):
+    """chat_page.py calls report_fn(conn, principal, trace_id, "incorrect", query_text)."""
+    conn, u = portal
+    rid = issues.report_issue(conn, u["w1"], "TR-1", "incorrect", "Spindle hot")
+    assert issues.my_reports(conn, u["w1"])[0]["id"] == rid
+
+
 def test_worker_can_only_report_own_answers(portal):
     conn, u = portal
     with pytest.raises(ValueError):
