@@ -38,6 +38,47 @@ def pages_for_principal(principal: Principal) -> List[Any]:
                 default=not pages,
             )
         )
+    if has_permission(principal, "admin:dashboard"):
+        pages.append(
+            st.Page(
+                str(UI_DIR / "pages" / "3_Admin_Dashboard.py"),
+                title="Admin Dashboard",
+                icon="📊",
+                default=not pages,
+            )
+        )
+    if has_permission(principal, "admin:users"):
+        pages.append(
+            st.Page(
+                str(UI_DIR / "pages" / "4_Users_Roles.py"),
+                title="Users & Roles",
+                icon="👥",
+            )
+        )
+    if has_permission(principal, "admin:monitor"):
+        pages.append(
+            st.Page(
+                str(UI_DIR / "pages" / "5_Agent_Safety_Monitor.py"),
+                title="Agent & Safety Monitor",
+                icon="🛡️",
+            )
+        )
+    if has_permission(principal, "admin:audit"):
+        pages.append(
+            st.Page(
+                str(UI_DIR / "pages" / "6_Audit_Log.py"),
+                title="Audit Log",
+                icon="📜",
+            )
+        )
+    if has_permission(principal, "admin:settings"):
+        pages.append(
+            st.Page(
+                str(UI_DIR / "pages" / "7_Settings.py"),
+                title="Settings",
+                icon="⚙️",
+            )
+        )
     if has_permission(principal, "admin:trace_viewer"):
         pages.append(
             st.Page(
