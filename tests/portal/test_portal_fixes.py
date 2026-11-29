@@ -183,3 +183,53 @@ def test_settings_report_the_model_from_the_environment(monkeypatch):
     assert "not-a-real-key" not in json.dumps(info)
     monkeypatch.delenv("GEMINI_MODEL")
     assert "not set" in admin_stats.get_settings_info(admin)["model_name"]
+
+
+# ----------------------------------------------------------------- dashboards (requirements gaps)
+
+def test_reviewer_dashboard_shows_real_queue_numbers_and_my_claims(monkeypatch, tmp_path, conn):
+    from project.portal.services import review, submissions
+    from project.store.knowledge_store import KnowledgeStore
+    from project.store.review_queue import ReviewQueue
+    from tests.validation_helpers import HashEmbedder
+
+    store = KnowledgeStore(tmp_path / "k" / "store" / "repairs.sqlite3", embedder=HashEmbedder())
+    queue = ReviewQueue(tmp_path / "k" / "review" / "q.sqlite3", store=store)
+    monkeypatch.setattr(review, "_default_pipeline", lambda: (queue, store))
+    worker = create_user(conn, "w1", "pw-worker-1", "Worker")
+    reviewer = create_user(conn, "r1", "pw-review-1", "Reviewer")
+    form = {"machine_type": "air_compressor", "symptoms": ["compressor trips on overload"],
+            "root_cause": "blocked intake filter", "steps": ["Isolate the compressor", "Replace the intake filter"]}
+    first = submissions.submit(conn, worker, form, queue=queue, store=store)
+    second = submissions.submit(conn, worker, {**form, "root_cause": "seized cooling fan"}, queue=queue, store=store)
+    review.claim(conn, reviewer, first["queue_item_id"], queue=queue)
+    review.reject(conn, reviewer, first["queue_item_id"], "Duplicate of an existing record", queue=queue)
+    review.claim(conn, reviewer, second["queue_item_id"], queue=queue)
+
+    app = AppTest.from_file(str(UI / "pages" / "15_Reviewer_Dashboard.py"), default_timeout=30)
+    app.session_state["principal"] = reviewer
+    app.run()
+    assert not app.exception
+    metrics = {m.label: m.value for m in app.metric}
+    assert metrics["Pending reviews"] == "1" and metrics["Claimed by me"] == "1"
+    assert metrics["Decisions by me"] == "1" and metrics["Rejected (all reviewers)"] == "1"
+    claims_table, recent_table = app.dataframe[0].value, app.dataframe[1].value
+    assert list(claims_table["item"]) == [second["queue_item_id"]]
+    assert list(recent_table["note / reason"]) == ["Duplicate of an existing record"]
+
+
+def test_admin_dashboard_shows_agent_and_safety_headlines(monkeypatch, tmp_path, conn):
+    admin = create_user(conn, "a1", "pw-admin-1", "Admin")
+    worker = create_user(conn, "w1", "pw-worker-1", "Worker")
+    chat_log.log_chat(conn, worker, trace_id="TR-UI000002", query="q", result={})
+    log = tmp_path / "trace.jsonl"
+    log.write_text(json.dumps(_event("TR-UI000002", "SafetyAgent", "SAFETY_VETO")), encoding="utf-8")
+    monkeypatch.setattr("project.core.trace.DEFAULT_LOG_PATH", log)
+    monkeypatch.setattr("project.portal.services.monitoring.DEFAULT_LOG_PATH", log)
+    monitoring.clear_monitoring_cache()
+    app = AppTest.from_file(str(UI / "pages" / "3_Admin_Dashboard.py"), default_timeout=30)
+    app.session_state["principal"] = admin
+    app.run()
+    assert not app.exception
+    metrics = {m.label: m.value for m in app.metric}
+    assert metrics["Real chat runs"] == "1" and metrics["Safety veto / refusal"] == "1"

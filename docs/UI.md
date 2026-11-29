@@ -8,24 +8,13 @@ account, lockout after failed attempts. Not production identity management.
 
 ### Starting it
 
-```powershell
-# choose your own demo usernames and passwords; they are never committed or printed
-$env:PORTAL_ADMIN_USER = "demo_admin";            $env:PORTAL_ADMIN_PASSWORD = "<choose one>"
-$env:PORTAL_DEMO_REVIEWER_USER = "demo_reviewer"; $env:PORTAL_DEMO_REVIEWER_PASSWORD = "<choose one>"
-$env:PORTAL_DEMO_WORKER_USER = "demo_worker";     $env:PORTAL_DEMO_WORKER_PASSWORD = "<choose one>"
-python scripts/setup_portal_demo.py
-# then the two $env: lines it prints, and:
+```bash
+python scripts/portal_prepare.py
+# then export PORTAL_STORAGE_ROOT and FACTORY_MEMORY_STORAGE as printed, and:
 streamlit run project/ui/app.py
 ```
 
-Two folders, both git-ignored: `.local-data/portal-store` is the knowledge store the portal
-reads (loaded from the 400 seeded episodes), and `.local-data/portal-demo` holds
-`portal.sqlite3` (accounts, chat log, feedback, issue reports, escalation decisions, portal
-audit). The portal **refuses to start** on the benchmark store (`.local-data/store`), on the
-repo-local default store (`.factory_memory`), or when `FACTORY_MEMORY_STORAGE` is not set: chat,
-Knowledge Search and the review pages all read that store, and every read writes an audit row
-there. A signed-in account is re-read on every page load, so deactivating it or changing its role
-applies at once.
+Two folders, both git-ignored (`.local-data/portal-*`): `.local-data/portal-store` is the isolated knowledge store copy the portal reads and approves into (`FACTORY_MEMORY_STORAGE`), and `.local-data/portal-demo` holds `portal.sqlite3` (`PORTAL_STORAGE_ROOT`: accounts, chat log, feedback, submissions, claims, issue reports, escalation decisions, portal audit). The portal **refuses to start** if `FACTORY_MEMORY_STORAGE` is unset or if either path overlaps `.local-data/store`, `FACTORY_MEMORY_BENCHMARK_STORE`, or `.factory_memory`. *(See `scripts/setup_portal_demo.py` for the alternative env-var-seeded demo script.)* A `.local-data/store` folder outside the repository (where `.local-data` sits beside it) is refused too. Chat, Knowledge Search and the review pages all read the knowledge store, and every read writes an audit row there. A signed-in account is re-read on every page load, so deactivating it or changing its role applies at once.
 
 **Portal data never changes retrieval.** Feedback, repair outcomes, issue reports and escalation
 decisions are stored for human review only; the KnowledgeStore, retrieval and the benchmark
@@ -50,9 +39,24 @@ Three fixed roles; per-user permission editing was rejected. **Admin has no appr
 
 | Role | Pages |
 |---|---|
-| Worker | Chat, Knowledge Search, My Reports, Submit Knowledge, My Submissions |
-| Reviewer | Review Queue, Review History, Approved Knowledge, Issues & Escalations |
-| Admin | Admin Dashboard, Users & Roles, Agent & Safety Monitor, Audit Log, Settings (read-only), Trace Viewer |
+| Worker | Worker Dashboard (default), Chat, Knowledge Search, My Reports, Submit Knowledge, My Submissions, Roadmap |
+| Reviewer | Reviewer Dashboard (default), Review Queue, Review History, Approved Knowledge, Issues & Escalations, Roadmap |
+| Admin | Admin Dashboard (default), Users & Roles, Agent & Safety Monitor, Audit Log, Settings (read-only), Trace Viewer, Roadmap |
+
+### Worker, Chat & Admin Pages (Ilham)
+
+- **Worker Dashboard** (`pages/0_Worker_Dashboard.py`): shows quick actions, recent chats (`chat_log`), submission status counts (via `services/submissions.py`), and open issue reports (`services/issues.py`).
+- **Chat** (`chat_page.py`): machine type + optional asset ID (`worker_id=principal.username`, caption noting asset-scoped queries were not benchmarked); renders **Safety Notes** above diagnosis/steps, labels hypothesis confidence `"model-estimated, uncalibrated"` and evidence scores `"similarity"`, shows `seeded synthetic` vs `reviewer-approved` provenance badges, logs runs to `chat_log`, offers `Helpful` / `Not helpful`, `Worked` / `Partly worked` / `Failed` (with a manual `"Draft submission from failed outcome"` prefill button), `"Report incorrect answer"` / `"Report unsafe answer"`, and a sidebar recent-chats list.
+- **Admin Dashboard** (`pages/3_Admin_Dashboard.py`): read-only cards (users by role, machine types + distinct assets, seeded vs reviewer-approved knowledge split, pending review count, recent `portal_audit` rows) plus a read-only store/queue consistency check.
+- **Users & Roles** (`pages/4_Users_Roles.py`): create accounts (min 8-char password via `type="password"`), assign one fixed role, activate/deactivate, reset password, and view reviewer workload; blocks deactivating or demoting the last active `Admin`.
+- **Agent & Safety Monitor** (`pages/5_Agent_Safety_Monitor.py`): cached statistics from real UI trace runs only (`logs/audit_trace.jsonl` with test, eval, stub, and fake-LLM runs excluded).
+- **Audit Log** (`pages/6_Audit_Log.py`) & **Settings** (`pages/7_Settings.py`): filterable `portal_audit` log and read-only non-secret config view.
+- **Trace Viewer** (`pages/2_Trace_Viewer.py`): gated by `admin:trace_viewer`, with `Real only` / `Fake / Stub only` and `UI runs only` / `Test / Eval runs only` filter toggles.
+- **Roadmap** (`pages/12_Roadmap.py`): visible to all three roles; lists planned-not-built items and rejected per-user permission editing.
+
+### Submissions & Review Pages (Kavibarath — placeholder)
+
+- *(Placeholder for Kavibarath to document `1_Review_Queue.py`, `12_Review_History.py`, `13_Submit_Knowledge.py`, and `14_My_Submissions.py` details.)*
 
 ### Knowledge, reports and escalations (Tharshanth)
 
@@ -106,13 +110,14 @@ Three fixed roles; per-user permission editing was rejected. **Admin has no appr
 | Storage guard, `portal.sqlite3`, demo-grade login and lockout, role navigation | Implemented |
 | Chat with chat log, helpful / not helpful, repair outcome, report incorrect or unsafe answer | Implemented |
 | Review Queue rework (claim, full-field correction, approve / reject, reviewer from the account) | Implemented |
-| Trace Viewer; Admin Dashboard (read-only metrics, consistency check); Users & Roles; Agent & Safety Monitor; Audit Log; Settings (read-only) | Implemented |
+| Trace Viewer; Admin Dashboard (read-only metrics, agent and safety headlines, consistency check); Users & Roles; Agent & Safety Monitor; Audit Log; Settings (read-only) | Implemented |
 | Knowledge Search, Approved Knowledge, My Reports, Issues & Escalations | Implemented |
-| Demo data and accounts script (`scripts/setup_portal_demo.py`) | Implemented |
+| Worker Dashboard (recent chats, submission status and new decisions, open reports, quick links), Reviewer Dashboard (queue and decision numbers, my claims, recent decisions), Roadmap | Implemented |
+| Demo data and accounts scripts (`scripts/setup_portal_demo.py` loads the n400 episodes; `scripts/portal_prepare.py` copies an existing store) | Implemented |
 | Worker text submissions (Submit Knowledge) and My Submissions; reviewer claiming, self-approval block, full-field correction, Review History, reviewer workload | Implemented (`services/submissions.py`, `services/review.py`, #79, #80) |
-| End-to-end vertical slice test (`tests/portal/test_vertical_slice.py`): submit, claim, correct, approve, Pipeline B cites the new record, Admin finds the run in the Trace Viewer | Implemented (offline: fake LLM, test embedder) |
+| End-to-end vertical slice tests (`tests/portal/test_vertical_slice.py`: submit, claim, correct, approve, Pipeline B cites the new record, audit log, benchmark store untouched, Admin opens the run in the Trace Viewer) and RBAC matrix / zero-exemption AST import tests (`tests/portal/test_role_matrix.py`, `tests/portal/test_no_direct_store_imports.py`) | Implemented (`FakeLLM`, isolated temp store & portal DB) |
 | Audio submission in the portal | Planned (first to cut if time runs out) |
-| Saved correction drafts with versions; archiving or marking knowledge outdated; image and document attachments; single sign-on; per-machine reviewer scope and two-person approval; editable settings; store revision in `run_meta.json`; test fixtures kept out of the real `logs/` | Planned, not built |
+| Saved correction drafts with versions; archiving or marking knowledge outdated; image and document attachments; single sign-on; per-machine reviewer scope and two-person approval; editable settings; store revision in `run_meta.json`; every test kept out of the real `logs/` (portal and UI tests already are; A8 writes escalation tickets to a fixed path in a frozen file) | Planned, not built |
 | Per-user permission editing | Rejected: three fixed roles |
 
 Benchmark results cover machine-type queries only. Asset-scoped queries were not benchmarked, so

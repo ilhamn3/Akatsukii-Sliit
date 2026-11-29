@@ -1,8 +1,8 @@
 # Portal demo script (video and Grand Finale)
 
 What to click and what to say, page by page. Both parts use pages that are on `portal/main`.
-Part 2 is the full vertical slice; rehearse it by hand first, because its scripted test
-(`tests/portal/test_vertical_slice.py`) still needs updating to the merged services.
+Part 2 is the full vertical slice; its scripted test (`tests/portal/test_vertical_slice.py`)
+passes offline, but rehearse it by hand on the demo store before recording.
 
 **Before recording**
 
@@ -22,7 +22,7 @@ Part 2 is the full vertical slice; rehearse it by hand first, because its script
 |---|---|---|---|
 | 1 | Worker | Sign in as the Worker. Point at the sidebar | "Three roles, one per account. A Worker only sees the pages a Worker needs." |
 | 2 | Worker | **Chat**: machine `hydraulic_press`, ask "Press ram creeps down while holding and the pressure drops" | "The answer is built from past verified repairs. Every step cites the record it came from, and the safety steps come first." Point at the cited evidence and its badge. |
-| 3 | Worker | Click **Report incorrect answer**, or open **My Reports**, pick that answer, choose **Unsafe instruction**, write one line, **Send report** | "If an answer looks wrong or unsafe, the Worker reports it. The report keeps a snapshot of exactly what they saw." |
+| 3 | Worker | Open **Report this answer** under the answer (or **My Reports**, pick that answer), choose **Unsafe instruction**, write one line, **Send report** | "If an answer looks wrong or unsafe, the Worker reports it. The report keeps a snapshot of exactly what they saw." |
 | 4 | Worker | **Knowledge Search**: type "belt slipping", machine `conveyor_line`, **Search**, then **Details** on the top result | "Workers can also search the knowledge directly. Each record says whether it is seeded synthetic data or reviewer-approved, and by whom." |
 | 5 | Reviewer | Sign out, sign in as the Reviewer. **Issues & Escalations** | "Unsafe reports are listed first. The Reviewer sees the answer the Worker saw." Open **Answer the Worker saw**. |
 | 6 | Reviewer | Click **Resolve** with the reason empty | "A decision without a reason is refused." Show the error. |
@@ -33,15 +33,15 @@ Part 2 is the full vertical slice; rehearse it by hand first, because its script
 
 ## Part 2: the vertical slice
 
-The submissions and review services and pages are merged (#79, #80). Rehearse this path end to
-end on the demo store before recording; the scripted test for it still needs updating to the
-merged services (see `docs/UI.md`).
+The submissions and review services and pages are merged (#79, #80), and the scripted test for
+this path passes. Rehearse it end to end on the demo store before recording.
 
 | # | Who | Click | Say |
 |---|---|---|---|
 | 1 | Worker | **Submit** a repair note for a fault the store does not cover yet | "A technician writes up a repair in their own words." |
-| 2 | Worker | **My Submissions**: status moves to "waiting for review" | "Extraction and validation run automatically; nothing is stored yet." |
-| 3 | Reviewer | **Review Queue**: claim it, correct a field, approve | "A named reviewer checks it against the source, corrects it, and only then is it published." |
+| 2 | Worker | **My Submissions**: status is **Pending review** | "Extraction and validation run automatically; nothing is stored yet." |
+| 3 | Reviewer | **Reviewer Dashboard**, then **Review Queue**: open the item, **Claim for review**, correct a field, tick the confirmation, **Approve & Publish** | "A named reviewer checks it against the source quotes, corrects it, and only then is it published. Nobody can approve their own submission." |
+| 3b | Worker | **My Submissions** (or the Worker Dashboard): the new decision, with the corrected field | "The technician sees what the reviewer changed and why." |
 | 4 | Worker | **Chat**: ask about that fault | "The new answer cites the record that was just approved." |
 | 5 | Worker / Reviewer | **Knowledge Search** or **Approved Knowledge**: find it | "It shows **reviewer-approved**, with the reviewer's name, not seeded synthetic." |
 | 6 | Admin | **Trace Viewer** on that chat's trace ID | "From a technician's note to a cited answer, every hop is on record." |

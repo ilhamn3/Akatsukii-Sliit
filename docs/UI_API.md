@@ -156,7 +156,31 @@ and checks a permission from `project/portal/rbac.py` first.
 - `set_escalation_status(conn, principal, *, ticket_id, trace_id, ticket_timestamp, status, reason, log_path=None)` (`issue:triage`): `status` is `"acknowledged"`, `"resolved"` or `"dismissed"`; reason required; the ticket must exist in the log. Keyed on ticket ID + trace ID + timestamp, because ticket IDs repeat.
 - Every write goes through `project.portal.db.audit()`. None of these tables is read by retrieval, the KnowledgeStore or the benchmark.
 
-### `submissions.py` (table `submissions` in `portal.sqlite3`)
+---
+
+## 4. Portal Foundation, Chat & Admin Services (`project/portal/`)
+
+All portal services accept `(conn, principal, ...)` (or `(principal, ...)` for read-only store/trace services), enforce `project.portal.rbac.require(principal, <permission>)` on entry, and log state changes via `project.portal.db.audit()`.
+
+### Foundation (`storage.py`, `db.py`, `auth.py`, `rbac.py`)
+
+- `storage.py`: `validate_portal_storage_root(...)` and `validate_portal_knowledge_store(...)` enforce isolated `PORTAL_STORAGE_ROOT` and `FACTORY_MEMORY_STORAGE` directories and raise `StorageGuardError` if either is unset or overlaps `.local-data/store`, `FACTORY_MEMORY_BENCHMARK_STORE`, `.factory_memory`, or each other; `assert_knowledge_path_allowed(path)` also refuses any `.local-data/store` folder outside the repository (used by the review service before it writes).
+- `db.py`: `get_portal_db(...)` opens `portal.sqlite3` with `PRAGMA foreign_keys = ON`, `WAL`, and `busy_timeout = 5000`; `ensure_schema(conn)` initializes `schema_version`, `portal_audit`, and all service tables; `audit(conn, principal, action, target, details)` records portal events.
+- `auth.py`: `create_user`, `login(...) -> Principal`, `refresh_principal(conn, principal)` (the account as it is now; `None` if deactivated; `app.py` calls it every run), `deactivate_user` (demo-grade `scrypt` hashes, lockout counters, last-admin protection).
+- `rbac.py`: `ROLE_PERMISSIONS`, `has_permission(principal, permission)`, `require(principal, permission)`. Three fixed roles: `Worker`, `Reviewer`, `Admin` (`Admin` has no `review:*` permissions).
+
+### Worker & Admin Services (`project/portal/services/`)
+
+- `chat_log.py`: `log_chat(conn, principal, *, trace_id, query, machine_id=None, asset_id=None, result=None)` (`chat:ask`), `list_for_user(conn, principal, *, limit=50)` (`chat:ask`).
+- `feedback.py`: `submit_feedback(conn, principal, *, trace_id, helpful=None, repair_outcome=None, note=None)` (`feedback:submit`; verifies `trace_id` belongs to `principal.user_id` in `chat_log`; never read by retrieval).
+- `dashboard.py`: `worker_dashboard(conn, principal)` (`chat:ask`).
+- `users.py`: `list_users`, `create_user` (min 8-char password), `assign_role`, `deactivate_user`, `activate_user`, `reset_password` (`admin:users`; blocks demoting/deactivating the last active `Admin`).
+- `monitoring.py`: `get_monitoring_stats(principal, *, log_path=None, ui_trace_ids=None)` (`admin:monitor`; cached trace stats, filtering out test/eval/stub/fake-LLM rows; with `ui_trace_ids=portal_trace_ids(conn)` only runs in the chat log count, since Pipeline B trace IDs carry no source prefix). Reads the trace's `output_digest`.
+- `admin_stats.py`: `get_admin_dashboard(conn, principal, ...)` and `run_consistency_check(principal, ...)` (`admin:dashboard`, read-only), `list_audit_log(conn, principal, ...)` (`admin:audit`), `get_settings_info(principal)` (`admin:settings`, non-secret metadata only: model from `LLM_PROVIDER` / `GEMINI_MODEL`, config thresholds). The consistency check reports approved items missing from the store and store episodes whose queue item is not approved.
+
+### Submissions & Review Services (`submissions.py`, `review.py`)
+
+#### `submissions.py` (table `submissions` in `portal.sqlite3`)
 
 Signatures are `fn(conn, principal, ...)`; `queue=` / `store=` let tests inject a ReviewQueue and KnowledgeStore (default: the ones under `FACTORY_MEMORY_STORAGE`, refused if that is the benchmark store or `.factory_memory`).
 
@@ -167,7 +191,7 @@ Signatures are `fn(conn, principal, ...)`; `queue=` / `store=` let tests inject 
 - `unseen_decisions(...)`, `mark_seen(conn, principal)`: "new decision" notices from a `submissions_seen` row in `portal_audit` (no notifications table).
 - Form fields (`project/portal/text_capture.py`): `machine_type` (required; one of the five catalogue machines), `asset_id`, `symptoms`, `root_cause`, `steps`, `tools`, `parts`, `failed_attempts` (`[{action, outcome, why_failed}]`), `safety_precautions`, `outcome`, `notes`, `source_trace_id`. List fields take a list or one entry per line.
 
-### `review.py` (table `claims` in `portal.sqlite3`)
+#### `review.py` (table `claims` in `portal.sqlite3`)
 
 - `list_queue(conn, principal, *, status="pending", priority=None, machine=None, claimed="any", search=None, sort="priority", limit=200)` (`review:view`); `item_detail(conn, principal, item_id)` (`review:view`).
 - `claim(conn, principal, item_id)` / `release(conn, principal, item_id)` (`review:claim`): one open claim per item; you cannot claim your own submission.

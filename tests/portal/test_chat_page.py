@@ -61,11 +61,15 @@ def test_worker_chat_logs_row_saves_feedback_and_shows_provenance(monkeypatch: p
 
     with patch("project.core.api._get_cached_graph", return_value=object()), \
          patch("project.core.api.run_query", return_value=fake_result) as mock_run:
-        # Worker logs in via app.py
+        # Worker logs in via app.py -> lands on Worker Dashboard, then switches to Chat
         app = AppTest.from_file(str(ENTRY_PATH), default_timeout=30).run()
         app.text_input[0].set_value("w_chat")
         app.text_input[1].set_value("worker-pw1")
         app.button[0].click().run()
+        assert not app.exception
+        assert any("Worker Dashboard" in t.value for t in app.title)
+
+        app.switch_page(str(CHAT_PATH)).run()
         assert not app.exception
 
         # Ask a question with optional asset ID
