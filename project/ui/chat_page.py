@@ -82,6 +82,26 @@ def _render_flag_banners(flags: Dict[str, Any]) -> None:
         st.warning(f"LLM safety oversight unavailable (`{_esc(llm_check)}`): deterministic rules only.")
 
 
+def _submit_issue_report(principal: Principal, trace_id: str, kind: str, query_text: str) -> None:
+    try:
+        issues_mod = importlib.import_module("project.portal.services.issues")
+        report_fn = getattr(issues_mod, "report_issue", None)
+        if callable(report_fn):
+            conn = get_portal_db()
+            try:
+                ensure_schema(conn)
+                report_fn(conn, principal, trace_id, kind, query_text)
+                st.success(f"Reported ({kind}) for review.")
+            finally:
+                conn.close()
+        else:
+            st.info("Issue reporting is being added")
+    except ModuleNotFoundError:
+        st.info("Issue reporting is being added")
+    except Exception as exc:
+        st.error(str(exc))
+
+
 def _render_feedback_controls(
     *,
     principal: Principal,
@@ -95,7 +115,7 @@ def _render_feedback_controls(
         return
 
     st.caption("Feedback and reports are stored for review only and never change retrieval.")
-    c1, c2, c3 = st.columns(3)
+    c1, c2, c3, c4 = st.columns(4)
     with c1:
         if st.button("Helpful", key=f"{key_prefix}_helpful"):
             conn = get_portal_db()
@@ -120,23 +140,10 @@ def _render_feedback_controls(
                 conn.close()
     with c3:
         if st.button("Report incorrect answer", key=f"{key_prefix}_report"):
-            try:
-                issues_mod = importlib.import_module("project.portal.services.issues")
-                report_fn = getattr(issues_mod, "report_issue", None)
-                if callable(report_fn):
-                    conn = get_portal_db()
-                    try:
-                        ensure_schema(conn)
-                        report_fn(conn, principal, trace_id, "incorrect", query_text)
-                        st.success("Issue reported for review.")
-                    finally:
-                        conn.close()
-                else:
-                    st.info("Issue reporting is being added")
-            except ModuleNotFoundError:
-                st.info("Issue reporting is being added")
-            except Exception as exc:
-                st.error(str(exc))
+            _submit_issue_report(principal, trace_id, "incorrect", query_text)
+    with c4:
+        if st.button("Report unsafe answer", key=f"{key_prefix}_report_unsafe"):
+            _submit_issue_report(principal, trace_id, "unsafe", query_text)
 
     outcome_choice = st.selectbox(
         "Repair outcome",
