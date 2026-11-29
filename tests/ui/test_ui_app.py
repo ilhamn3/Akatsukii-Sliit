@@ -18,7 +18,19 @@ REVIEW_PATH = UI_DIR / "pages" / "1_Review_Queue.py"
 TRACE_PATH = UI_DIR / "pages" / "2_Trace_Viewer.py"
 
 
-def test_chat_renders_grounded_answer_and_no_mock_banner():
+def test_chat_renders_grounded_answer_and_no_mock_banner(monkeypatch, tmp_path):
+    from project.portal.auth import create_user
+    from project.portal.db import ensure_schema, get_portal_db
+
+    portal_root = tmp_path / "portal-demo"
+    monkeypatch.setenv("PORTAL_STORAGE_ROOT", str(portal_root))
+    conn = get_portal_db(storage_root=portal_root)
+    try:
+        ensure_schema(conn)
+        worker = create_user(conn, "ui-worker", "worker-pw1", "Worker")
+    finally:
+        conn.close()
+
     fake_result = {
         "final_answer": {
             "machine_type": "air_compressor",
@@ -57,7 +69,9 @@ def test_chat_renders_grounded_answer_and_no_mock_banner():
 
     with patch("project.core.api._get_cached_graph", return_value=object()), \
          patch("project.core.api.run_query", return_value=fake_result):
-        app = AppTest.from_file(str(APP_PATH), default_timeout=APP_TIMEOUT_S).run()
+        app = AppTest.from_file(str(APP_PATH), default_timeout=APP_TIMEOUT_S)
+        app.session_state["principal"] = worker
+        app.run()
         assert not app.error  # No MOCK banner on real mode
         app.chat_input[0].set_value("Compressor belt squeals").run()
         assert not app.exception
@@ -69,7 +83,19 @@ def test_chat_renders_grounded_answer_and_no_mock_banner():
         assert "FAKE LLM" not in warn_text
 
 
-def test_chat_renders_refusal_escalation_error_and_flag_banners():
+def test_chat_renders_refusal_escalation_error_and_flag_banners(monkeypatch, tmp_path):
+    from project.portal.auth import create_user
+    from project.portal.db import ensure_schema, get_portal_db
+
+    portal_root = tmp_path / "portal-demo"
+    monkeypatch.setenv("PORTAL_STORAGE_ROOT", str(portal_root))
+    conn = get_portal_db(storage_root=portal_root)
+    try:
+        ensure_schema(conn)
+        worker = create_user(conn, "ui-worker2", "worker-pw2", "Worker")
+    finally:
+        conn.close()
+
     # 1. Refusal + Abstained/Escalated + Fake/Stub/LLM-unavailable flags
     refusal_result = {
         "final_answer": {
@@ -95,7 +121,9 @@ def test_chat_renders_refusal_escalation_error_and_flag_banners():
     }
     with patch("project.core.api._get_cached_graph", return_value=object()), \
          patch("project.core.api.run_query", return_value=refusal_result):
-        app = AppTest.from_file(str(APP_PATH), default_timeout=APP_TIMEOUT_S).run()
+        app = AppTest.from_file(str(APP_PATH), default_timeout=APP_TIMEOUT_S)
+        app.session_state["principal"] = worker
+        app.run()
         app.chat_input[0].set_value("Can I open without venting?").run()
         assert not app.exception
         err_text = "\n".join(e.value for e in app.error)
@@ -118,7 +146,9 @@ def test_chat_renders_refusal_escalation_error_and_flag_banners():
     }
     with patch("project.core.api._get_cached_graph", return_value=object()), \
          patch("project.core.api.run_query", return_value=err_result):
-        app = AppTest.from_file(str(APP_PATH), default_timeout=APP_TIMEOUT_S).run()
+        app = AppTest.from_file(str(APP_PATH), default_timeout=APP_TIMEOUT_S)
+        app.session_state["principal"] = worker
+        app.run()
         app.chat_input[0].set_value("Lathe alarm").run()
         err_text = "\n".join(e.value for e in app.error)
         assert "Pipeline Error" in err_text

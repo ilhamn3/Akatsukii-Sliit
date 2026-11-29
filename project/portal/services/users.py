@@ -39,6 +39,8 @@ def create_user(
 ) -> Principal:
     """Create a user account as Admin, enforcing `admin:users` and auditing."""
     require(principal, "admin:users")
+    if len(password or "") < 8:
+        raise ValueError("Password must be at least 8 characters long.")
     return auth_create_user(conn, username, password, role, actor=principal)
 
 

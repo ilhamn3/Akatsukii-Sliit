@@ -49,6 +49,12 @@ def submit_feedback(
     """Record helpfulness and/or repair outcome for `trace_id`, enforcing `feedback:submit`."""
     require(principal, "feedback:submit")
     assert principal is not None
+    trace_row = conn.execute(
+        "SELECT 1 FROM chat_log WHERE trace_id = ? AND user_id = ? LIMIT 1",
+        (trace_id, principal.user_id),
+    ).fetchone()
+    if trace_row is None:
+        raise ValueError(f"Unknown trace_id '{trace_id}' for user '{principal.username}'.")
     if helpful is None and repair_outcome is None and not (note and note.strip()):
         raise ValueError("Provide helpful, repair_outcome, or note.")
     if repair_outcome is not None and repair_outcome not in VALID_OUTCOMES:
