@@ -117,6 +117,25 @@ def test_bad_arguments(store, kwargs):
         knowledge.search(WORKER, store=store, **kwargs)
 
 
+def test_default_store_is_opened_once(monkeypatch):
+    import project.store.knowledge_store as ks_mod
+    opened = []
+    monkeypatch.setattr(ks_mod, "KnowledgeStore", lambda *a, **k: opened.append(1) or object())
+    monkeypatch.setattr(knowledge, "_STORE", None)
+    first = knowledge._default_store()
+    assert knowledge._default_store() is first and len(opened) == 1
+
+
+def test_record_approved_later_appears_on_the_same_store(store):
+    assert not knowledge.search(WORKER, store=store, asset="CNV-99")
+    raw = json.loads(FIXTURE.read_text(encoding="utf-8"))[0]
+    raw.update(episode_id="LATER-01", verified_by="r1", verified_at="2026-12-01T09:00:00Z")
+    raw["record"]["evidence_id"], raw["record"]["machine_id"] = "EV-LATER-01", "CNV-99"
+    store.put_verified(VerifiedEpisode.model_validate(raw), trace_id="TR-TEST-LATER")
+    hits = knowledge.search(WORKER, store=store, asset="CNV-99")
+    assert [h["episode_id"] for h in hits] == ["LATER-01"] and hits[0]["reviewer"] == "r1"
+
+
 def test_search_does_not_change_the_store(store):
     before = sorted(e.episode_id for e in store.snapshot(trace_id="TR-T")[0])
     knowledge.search(WORKER, "belt", store=store, text="belt")

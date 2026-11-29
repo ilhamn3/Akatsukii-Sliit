@@ -30,10 +30,20 @@ def _trace() -> str:
     return f"TR-PORTAL-KNOWLEDGE-{uuid.uuid4().hex[:8].upper()}"
 
 
+_STORE = None
+
+
 def _default_store():
-    # Same store the chat answers from (FACTORY_MEMORY_STORAGE), so search and answers agree.
-    from project.store.knowledge_store import KnowledgeStore
-    return KnowledgeStore()
+    """Same store the chat answers from (FACTORY_MEMORY_STORAGE), so search and answers agree.
+
+    Opened once per process and reused: KnowledgeStore re-reads committed records on every query
+    (revision-keyed projection), so newly approved records still appear without a restart.
+    """
+    global _STORE
+    if _STORE is None:
+        from project.store.knowledge_store import KnowledgeStore
+        _STORE = KnowledgeStore()
+    return _STORE
 
 
 def provenance_badge(verified_by: str) -> Dict[str, Optional[str]]:
