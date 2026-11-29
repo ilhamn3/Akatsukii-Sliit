@@ -7,10 +7,8 @@ from pathlib import Path
 
 UI_DIR = Path(__file__).resolve().parents[2] / "project" / "ui"
 
-# Legacy exemption until Kavibarath's portal rework removes review_view from 1_Review_Queue.py.
-LEGACY_EXEMPTIONS = {
-    ("pages/1_Review_Queue.py", "project.store.review_view"),
-}
+# No exemptions: the reworked Review Queue page calls project.portal.services.review only.
+LEGACY_EXEMPTIONS: set[tuple[str, str]] = set()
 
 
 def test_no_direct_store_or_queue_imports_in_ui():
