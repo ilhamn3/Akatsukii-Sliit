@@ -13,11 +13,22 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from project.core.trace import DEFAULT_LOG_PATH, read_trace  # noqa: E402
+from project.portal.auth import Principal  # noqa: E402
+from project.portal.rbac import AuthorizationError, require  # noqa: E402
+from project.portal.services.monitoring import is_fake_or_stub_event, is_test_or_eval_event  # noqa: E402
 
 try:
     st.set_page_config(page_title="Trace Viewer", page_icon="🔍", layout="wide")
 except Exception:
     pass
+
+_principal: Principal | None = st.session_state.get("principal")
+try:
+    require(_principal, "admin:trace_viewer")
+except AuthorizationError as exc:
+    st.error(str(exc))
+    st.stop()
+
 st.title("🔍 Audit Trace Viewer")
 st.caption("Inspect ordered agent handoffs from `logs/audit_trace.jsonl`.")
 
@@ -29,6 +40,25 @@ if session_events:
         k = (e.get("trace_id"), e.get("ts"), e.get("agent"), e.get("event"))
         if k not in seen_keys:
             all_events.append(e)
+
+c1, c2 = st.columns(2)
+real_filter = c1.selectbox("LLM mode", ["All", "Real only", "Fake / Stub only"], index=0)
+source_filter = c2.selectbox("Run source", ["All", "UI runs only", "Test / Eval runs only"], index=0)
+
+filtered_events: List[Dict[str, Any]] = []
+for e in all_events:
+    is_fake = is_fake_or_stub_event(e)
+    is_test = is_test_or_eval_event(e)
+    if real_filter == "Real only" and is_fake:
+        continue
+    if real_filter == "Fake / Stub only" and not is_fake:
+        continue
+    if source_filter == "UI runs only" and is_test:
+        continue
+    if source_filter == "Test / Eval runs only" and not is_test:
+        continue
+    filtered_events.append(e)
+all_events = filtered_events
 
 # Recent trace IDs (most recent first)
 recent_trace_ids: List[str] = []

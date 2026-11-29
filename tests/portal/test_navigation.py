@@ -58,4 +58,11 @@ def test_login_and_role_based_navigation(monkeypatch: pytest.MonkeyPatch, tmp_pa
     with patch("project.ui.app.st.Page", side_effect=lambda path, **kw: kw["title"]):
         assert pages_for_principal(w) == ["Chat"]
         assert pages_for_principal(r) == ["Review Queue"]
-        assert pages_for_principal(a) == ["Trace Viewer"]
+        assert pages_for_principal(a) == [
+            "Admin Dashboard",
+            "Users & Roles",
+            "Agent & Safety Monitor",
+            "Audit Log",
+            "Settings",
+            "Trace Viewer",
+        ]

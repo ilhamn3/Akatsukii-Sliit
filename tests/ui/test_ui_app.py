@@ -167,6 +167,8 @@ def test_review_queue_renders_and_approves_via_api():
 
 
 def test_trace_viewer_renders_ordered_handoffs(tmp_path):
+    from project.portal.auth import Principal
+
     trace_file = tmp_path / "audit_trace.jsonl"
     events = [
         {"ts": "2026-11-27T10:00:00Z", "trace_id": "TR-UI-1", "agent": "DiagnosticAgent", "event": "AGENT_COMPLETED", "decision": "HYPOTHESES", "latency_ms": 120.5, "stub": False},
@@ -175,7 +177,9 @@ def test_trace_viewer_renders_ordered_handoffs(tmp_path):
     trace_file.write_text("\n".join(json.dumps(e) for e in events) + "\n", encoding="utf-8")
 
     with patch("project.core.trace.DEFAULT_LOG_PATH", trace_file):
-        app = AppTest.from_file(str(TRACE_PATH), default_timeout=APP_TIMEOUT_S).run()
+        app = AppTest.from_file(str(TRACE_PATH), default_timeout=APP_TIMEOUT_S)
+        app.session_state["principal"] = Principal(1, "ui-admin", "Admin")
+        app.run()
         assert not app.exception
         assert len(app.dataframe) == 1
         assert len(app.expander) == 2
