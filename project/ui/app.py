@@ -1,6 +1,6 @@
-"""Factory Memory — Streamlit App Entrypoint (WP6).
+"""Factory Memory Portal — Streamlit App Entrypoint.
 
-Uses `st.navigation` so the first sidebar page is labelled "Chat" instead of "app".
+Enforces the portal storage guard, demo-grade login, and role-based `st.navigation`.
 Run with: `streamlit run project/ui/app.py`
 """
 
@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import sys
+from typing import Any, List
 
 import streamlit as st
 
@@ -15,15 +16,102 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-st.set_page_config(page_title="Factory Memory", page_icon="🏭", layout="wide")
+from project.portal.auth import AuthError, Principal, login, seed_admin_from_env  # noqa: E402
+from project.portal.db import ensure_schema, get_portal_db  # noqa: E402
+from project.portal.rbac import has_permission  # noqa: E402
+from project.portal.storage import StorageGuardError, get_portal_storage_root  # noqa: E402
 
 UI_DIR = Path(__file__).resolve().parent
 
-pg = st.navigation(
-    [
-        st.Page(str(UI_DIR / "chat_page.py"), title="Chat", icon="💬", default=True),
-        st.Page(str(UI_DIR / "pages" / "1_Review_Queue.py"), title="Review Queue", icon="📝"),
-        st.Page(str(UI_DIR / "pages" / "2_Trace_Viewer.py"), title="Trace Viewer", icon="🔍"),
-    ]
-)
-pg.run()
+
+def pages_for_principal(principal: Principal) -> List[Any]:
+    """Return the `st.Page` list permitted for `principal`'s role."""
+    pages: List[Any] = []
+    if has_permission(principal, "chat:ask"):
+        pages.append(st.Page(str(UI_DIR / "chat_page.py"), title="Chat", icon="💬", default=True))
+    if has_permission(principal, "review:view"):
+        pages.append(
+            st.Page(
+                str(UI_DIR / "pages" / "1_Review_Queue.py"),
+                title="Review Queue",
+                icon="📝",
+                default=not pages,
+            )
+        )
+    if has_permission(principal, "admin:trace_viewer"):
+        pages.append(
+            st.Page(
+                str(UI_DIR / "pages" / "2_Trace_Viewer.py"),
+                title="Trace Viewer",
+                icon="🔍",
+                default=not pages,
+            )
+        )
+    return pages
+
+
+def main() -> None:
+    st.set_page_config(page_title="Factory Memory", page_icon="🏭", layout="wide")
+
+    try:
+        storage_root = get_portal_storage_root()
+    except StorageGuardError as exc:
+        st.error(str(exc))
+        st.stop()
+        return
+
+    conn = get_portal_db(storage_root=storage_root)
+    try:
+        ensure_schema(conn)
+        seed_admin_from_env(conn)
+
+        principal: Principal | None = st.session_state.get("principal")
+        if principal is None:
+            st.title("🏭 Factory Memory Portal")
+            st.caption(
+                "Demo-grade authentication (scrypt-hashed passwords, three fixed roles, one role per account)."
+            )
+            with st.form("portal_login"):
+                username = st.text_input("Username")
+                password = st.text_input("Password", type="password")
+                submitted = st.form_submit_button("Sign in")
+            if submitted:
+                try:
+                    principal = login(conn, username, password)
+                    st.session_state["principal"] = principal
+                    st.rerun()
+                except AuthError as exc:
+                    st.error(str(exc))
+            st.stop()
+            return
+    finally:
+        conn.close()
+
+    with st.sidebar:
+        st.text(f"Signed in as {principal.username} ({principal.role})")
+        if st.button("Sign out", key="portal_sign_out"):
+            st.session_state.pop("principal", None)
+            st.rerun()
+
+    pages = pages_for_principal(principal)
+    if not pages:
+        st.error("No pages are available for your role.")
+        st.stop()
+        return
+
+    st.navigation(pages).run()
+
+
+def _running_in_streamlit() -> bool:
+    if __name__ == "__main__":
+        return True
+    try:
+        from streamlit.runtime.scriptrunner import get_script_run_ctx
+
+        return get_script_run_ctx() is not None
+    except Exception:
+        return False
+
+
+if _running_in_streamlit():
+    main()
