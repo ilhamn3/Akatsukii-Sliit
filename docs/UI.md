@@ -8,13 +8,17 @@ account, lockout after failed attempts. Not production identity management.
 
 ### Starting it
 
-```bash
-python scripts/portal_prepare.py
+```powershell
+# choose your own demo usernames and passwords; they are never committed or printed
+$env:PORTAL_ADMIN_USER = "demo_admin";            $env:PORTAL_ADMIN_PASSWORD = "<choose one>"
+$env:PORTAL_DEMO_REVIEWER_USER = "demo_reviewer"; $env:PORTAL_DEMO_REVIEWER_PASSWORD = "<choose one>"
+$env:PORTAL_DEMO_WORKER_USER = "demo_worker";     $env:PORTAL_DEMO_WORKER_PASSWORD = "<choose one>"
+python scripts/setup_portal_demo.py
 # then export PORTAL_STORAGE_ROOT and FACTORY_MEMORY_STORAGE as printed, and:
 streamlit run project/ui/app.py
 ```
 
-Two folders, both git-ignored (`.local-data/portal-*`): `.local-data/portal-store` is the isolated knowledge store copy the portal reads and approves into (`FACTORY_MEMORY_STORAGE`), and `.local-data/portal-demo` holds `portal.sqlite3` (`PORTAL_STORAGE_ROOT`: accounts, chat log, feedback, submissions, claims, issue reports, escalation decisions, portal audit). The portal **refuses to start** if `FACTORY_MEMORY_STORAGE` is unset or if either path overlaps `.local-data/store`, `FACTORY_MEMORY_BENCHMARK_STORE`, or `.factory_memory`. *(See `scripts/setup_portal_demo.py` for the alternative env-var-seeded demo script.)*
+Two folders, both git-ignored (`.local-data/portal-*`): `.local-data/portal-store` is the isolated knowledge store built from `project/data/expanded/n400` that the portal reads and approves into (`FACTORY_MEMORY_STORAGE`), and `.local-data/portal-demo` holds `portal.sqlite3` (`PORTAL_STORAGE_ROOT`: accounts, chat log, feedback, submissions, claims, issue reports, escalation decisions, portal audit). The portal **refuses to start** if `FACTORY_MEMORY_STORAGE` is unset or if either path overlaps `.local-data/store`, `FACTORY_MEMORY_BENCHMARK_STORE`, or `.factory_memory`.
 
 **Portal data never changes retrieval.** Feedback, repair outcomes, issue reports and escalation
 decisions are stored for human review only; the KnowledgeStore, retrieval and the benchmark

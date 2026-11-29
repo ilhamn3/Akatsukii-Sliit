@@ -20,7 +20,7 @@ def test_app_refuses_benchmark_store(monkeypatch: pytest.MonkeyPatch):
     app = AppTest.from_file(str(ENTRY_PATH), default_timeout=30).run()
     err_text = "\n".join(e.value for e in app.error)
     assert "Refusing to start portal on store path" in err_text
-    assert "portal_prepare.py" in err_text
+    assert "setup_portal_demo.py" in err_text
 
 
 def test_app_refuses_unset_or_default_knowledge_store(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
@@ -28,7 +28,7 @@ def test_app_refuses_unset_or_default_knowledge_store(monkeypatch: pytest.Monkey
     monkeypatch.delenv("FACTORY_MEMORY_STORAGE", raising=False)
     app = AppTest.from_file(str(ENTRY_PATH), default_timeout=30).run()
     err_text = "\n".join(e.value for e in app.error)
-    assert "portal_prepare.py" in err_text
+    assert "setup_portal_demo.py" in err_text
 
 
 def test_login_and_role_based_navigation(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):

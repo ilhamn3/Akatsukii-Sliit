@@ -260,13 +260,32 @@ A role-separated web portal built around Pipeline A and Pipeline B (`project/ui/
 
 ### How to Run
 
-1. Prepare an isolated portal store copy and `portal.sqlite3` database (never writes to `.local-data/store` or `.factory_memory`):
+1. Choose demo account credentials via environment variables (no default passwords; passwords are only stored as `scrypt` hashes in `portal.sqlite3`), then run `scripts/setup_portal_demo.py` to build `.local-data/portal-store` from `project/data/expanded/n400` and initialize `portal.sqlite3` in `.local-data/portal-demo`:
+
+   **Bash:**
    ```bash
-   python scripts/portal_prepare.py
+   export PORTAL_ADMIN_USER="demo_admin"
+   export PORTAL_ADMIN_PASSWORD="<choose-admin-password>"
+   export PORTAL_DEMO_REVIEWER_USER="demo_reviewer"
+   export PORTAL_DEMO_REVIEWER_PASSWORD="<choose-reviewer-password>"
+   export PORTAL_DEMO_WORKER_USER="demo_worker"
+   export PORTAL_DEMO_WORKER_PASSWORD="<choose-worker-password>"
+   python scripts/setup_portal_demo.py
+
+   export PORTAL_STORAGE_ROOT=".local-data/portal-demo"
+   export FACTORY_MEMORY_STORAGE=".local-data/portal-store"
+   streamlit run project/ui/app.py
    ```
-   This copies `.local-data/store` to `.local-data/portal-store`, initializes `.local-data/portal-demo/portal.sqlite3`, creates one demo `Worker`, `Reviewer`, and `Admin` with randomly generated passwords printed **once** to stdout, and prints the exact environment export lines for **bash** and **PowerShell**.
-2. Export `PORTAL_STORAGE_ROOT` and `FACTORY_MEMORY_STORAGE` using the lines printed by `portal_prepare.py`, then launch:
-   ```bash
+
+   **PowerShell:**
+   ```powershell
+   $env:PORTAL_ADMIN_USER = "demo_admin";            $env:PORTAL_ADMIN_PASSWORD = "<choose-admin-password>"
+   $env:PORTAL_DEMO_REVIEWER_USER = "demo_reviewer"; $env:PORTAL_DEMO_REVIEWER_PASSWORD = "<choose-reviewer-password>"
+   $env:PORTAL_DEMO_WORKER_USER = "demo_worker";     $env:PORTAL_DEMO_WORKER_PASSWORD = "<choose-worker-password>"
+   python scripts/setup_portal_demo.py
+
+   $env:PORTAL_STORAGE_ROOT = ".local-data/portal-demo"
+   $env:FACTORY_MEMORY_STORAGE = ".local-data/portal-store"
    streamlit run project/ui/app.py
    ```
 
