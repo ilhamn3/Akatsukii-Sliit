@@ -50,6 +50,7 @@ venv.bak/
 
 # Vector databases & local model caches
 .factory_memory/
+.local-data/
 chroma_data/
 faiss_index/
 .chroma/

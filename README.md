@@ -189,6 +189,24 @@ Then open http://localhost:8501. Run it with the virtual environment active (it 
 `streamlit` command from `.venv`). On the very first run Streamlit asks for an email address
 in the terminal; press Enter to skip.
 
+**Portal demo (Worker, Reviewer, Admin).** The portal uses two folders of its own: a knowledge
+store loaded from the n400 seeded data (`.local-data/portal-store`, never the benchmark store)
+and `portal.sqlite3` for accounts, chat log, feedback and reports (`.local-data/portal-demo`).
+Choose the demo usernames and passwords yourself; they are read from environment variables,
+stored only as hashes, never printed, and never committed:
+
+```powershell
+$env:PORTAL_ADMIN_USER = "demo_admin";       $env:PORTAL_ADMIN_PASSWORD = "<choose one>"
+$env:PORTAL_DEMO_REVIEWER_USER = "demo_reviewer"; $env:PORTAL_DEMO_REVIEWER_PASSWORD = "<choose one>"
+$env:PORTAL_DEMO_WORKER_USER = "demo_worker";     $env:PORTAL_DEMO_WORKER_PASSWORD = "<choose one>"
+python scripts/setup_portal_demo.py
+```
+
+It loads the 400 seeded episodes (about a minute; reuses a local copy of the embedding model if
+one exists) and creates the three accounts. Running it again changes nothing that already
+exists. Then start the portal with the two lines it prints and `streamlit run project/ui/app.py`.
+Authentication is demo-grade (hashed passwords, three fixed roles, one role per account).
+
 **6. Tests:**
 
 ```powershell
