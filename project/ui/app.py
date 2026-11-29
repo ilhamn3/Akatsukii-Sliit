@@ -29,6 +29,10 @@ def pages_for_principal(principal: Principal) -> List[Any]:
     pages: List[Any] = []
     if has_permission(principal, "chat:ask"):
         pages.append(st.Page(str(UI_DIR / "chat_page.py"), title="Chat", icon="💬", default=True))
+    if has_permission(principal, "chat:ask") and has_permission(principal, "knowledge:view"):
+        pages.append(st.Page(str(UI_DIR / "pages" / "8_Knowledge_Search.py"), title="Knowledge Search", icon="📚"))
+    if has_permission(principal, "issue:report"):
+        pages.append(st.Page(str(UI_DIR / "pages" / "10_My_Reports.py"), title="My Reports", icon="🚩"))
     if has_permission(principal, "review:view"):
         pages.append(
             st.Page(
@@ -37,6 +41,12 @@ def pages_for_principal(principal: Principal) -> List[Any]:
                 icon="📝",
                 default=not pages,
             )
+        )
+    if has_permission(principal, "review:view") and has_permission(principal, "knowledge:view"):
+        pages.append(st.Page(str(UI_DIR / "pages" / "9_Approved_Knowledge.py"), title="Approved Knowledge", icon="✅"))
+    if has_permission(principal, "issue:triage"):
+        pages.append(
+            st.Page(str(UI_DIR / "pages" / "11_Issues_Escalations.py"), title="Issues & Escalations", icon="🚨")
         )
     if has_permission(principal, "admin:dashboard"):
         pages.append(
