@@ -17,13 +17,14 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from project.portal.auth import AuthError, Principal, login, refresh_principal, seed_admin_from_env  # noqa: E402
-from project.portal.db import ensure_schema, get_portal_db  # noqa: E402
+from project.portal.db import SCHEMA_VERSION, ensure_schema, get_portal_db  # noqa: E402
 from project.portal.rbac import has_permission  # noqa: E402
 from project.portal.storage import (  # noqa: E402
     StorageGuardError,
     get_portal_storage_root,
     validate_portal_knowledge_store,
 )
+from project.ui import theme  # noqa: E402
 
 UI_DIR = Path(__file__).resolve().parent
 
@@ -170,32 +171,44 @@ def main() -> None:
             principal = current
         if principal is None:
             _hide_page_list()
+            theme.inject_css()
             reason = st.session_state.pop("portal_signed_out_reason", None)
-            if reason:
-                st.warning(reason)
-            st.title("🏭 Factory Memory Portal")
-            st.caption(
-                "Demo-grade authentication (scrypt-hashed passwords, three fixed roles, one role per account)."
-            )
-            with st.form("portal_login"):
-                username = st.text_input("Username")
-                password = st.text_input("Password", type="password")
-                submitted = st.form_submit_button("Sign in")
-            if submitted:
-                try:
-                    principal = login(conn, username, password)
-                    st.session_state["principal"] = principal
-                    st.rerun()
-                except AuthError as exc:
-                    st.error(str(exc))
+            _, center, _ = st.columns([1, 1.4, 1])
+            with center:
+                if reason:
+                    st.warning(reason)
+                theme.section_header("LOCAL DEMO // AUTHENTICATION")
+                st.title("🏭 Factory Memory Portal")
+                st.caption(
+                    "Demo-grade authentication (scrypt-hashed passwords, three fixed roles, one role per account)."
+                )
+                with st.form("portal_login"):
+                    username = st.text_input("Username")
+                    password = st.text_input("Password", type="password")
+                    submitted = st.form_submit_button("Sign in", use_container_width=True)
+                if submitted:
+                    try:
+                        principal = login(conn, username, password)
+                        st.session_state["principal"] = principal
+                        st.rerun()
+                    except AuthError as exc:
+                        st.error(str(exc))
             st.stop()
             return
     finally:
         conn.close()
 
+    theme.inject_css(principal.role)
+    theme.status_strip(
+        username=principal.username,
+        role=principal.role,
+        schema_version=SCHEMA_VERSION,
+    )
+
     with st.sidebar:
+        st.markdown(theme.chip(principal.role, principal.role.lower()), unsafe_allow_html=True)
         st.text(f"Signed in as {principal.username} ({principal.role})")
-        if st.button("Sign out", key="portal_sign_out"):
+        if st.button("Sign out", key="portal_sign_out", use_container_width=True):
             st.session_state.pop("principal", None)
             st.rerun()
 
@@ -205,7 +218,7 @@ def main() -> None:
         st.stop()
         return
 
-    st.navigation(pages).run()
+    st.navigation({f"{principal.role.upper()} WORKSPACE": pages}).run()
 
 
 def _running_in_streamlit() -> bool:

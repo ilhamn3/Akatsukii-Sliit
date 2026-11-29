@@ -16,6 +16,7 @@ from project.portal.auth import Principal  # noqa: E402
 from project.portal.db import ensure_schema, get_portal_db  # noqa: E402
 from project.portal.rbac import AuthorizationError, require  # noqa: E402
 from project.portal.services import admin_stats  # noqa: E402
+from project.ui import theme  # noqa: E402
 
 try:
     st.set_page_config(page_title="Audit Log", page_icon="📜", layout="wide")
@@ -32,6 +33,7 @@ def main() -> None:
         st.stop()
         return
 
+    theme.section_header("ADMIN CONSOLE // PORTAL AUDIT LOG")
     st.title("📜 Portal Audit Log")
     c1, c2, c3 = st.columns(3)
     action_filter = c1.text_input("Filter by action", key="audit_action_filter")

@@ -28,6 +28,7 @@ from project.portal.auth import Principal  # noqa: E402
 from project.portal.db import ensure_schema, get_portal_db  # noqa: E402
 from project.portal.rbac import AuthorizationError, require  # noqa: E402
 from project.portal.services import chat_log, feedback, issues, knowledge  # noqa: E402
+from project.ui import theme  # noqa: E402
 
 try:
     st.set_page_config(page_title="Factory Memory — Chat", page_icon="🏭", layout="wide")
@@ -204,9 +205,11 @@ def show_answer(result: Dict[str, Any], elapsed_s: Optional[float] = None) -> No
     # 5. Safety Notes FIRST (above diagnosis and steps)
     warnings = final_ans.get("safety_warnings") or []
     if warnings:
+        st.markdown('<div class="fm-safety-box">', unsafe_allow_html=True)
         st.markdown("**Safety Notes:**")
         for w in warnings:
             st.info(str(w))
+        st.markdown("</div>", unsafe_allow_html=True)
 
     # 6. Diagnosis & Recommended Steps
     if final_ans.get("diagnosed_cause"):
@@ -266,6 +269,7 @@ def main() -> None:
 
     _warm_store_and_graph()
 
+    theme.section_header("WORKER PORTAL // PIPELINE B ASSISTANT")
     st.title("🏭 Factory Memory — Shop-Floor Assistant")
     st.caption("Grounded troubleshooting backed by Pipeline B (`project.core.api.run_query`).")
 

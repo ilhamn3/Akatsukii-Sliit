@@ -7,6 +7,7 @@ Review Queue page.
 
 from __future__ import annotations
 
+from collections import Counter
 from pathlib import Path
 import sys
 from typing import Optional
@@ -21,6 +22,7 @@ from project.portal.auth import Principal  # noqa: E402
 from project.portal.db import ensure_schema, get_portal_db  # noqa: E402
 from project.portal.rbac import AuthorizationError, require  # noqa: E402
 from project.portal.services import review  # noqa: E402
+from project.ui import theme  # noqa: E402
 
 try:
     st.set_page_config(page_title="Reviewer Dashboard", page_icon="🧭", layout="wide")
@@ -44,6 +46,7 @@ def main() -> None:
         return
     assert principal is not None
 
+    theme.section_header("REVIEWER WORKSPACE // APPROVAL DESK")
     st.title("🧭 Reviewer Dashboard")
     st.caption("From the review queue's own records and the portal's claims. Decide items on the Review Queue page.")
     conn = get_portal_db()
@@ -67,21 +70,30 @@ def main() -> None:
     c[1].metric("Rejected (all reviewers)", dash["rejected"])
     c[2].metric("Median time to decision", _duration(dash["median_decision_seconds"]))
 
-    st.subheader("My open claims")
+    theme.section_header("MY OPEN CLAIMS")
     if not mine:
-        st.text("You hold no claims. Claim an item on the Review Queue page.")
+        st.text("no data yet")
     else:
         st.dataframe([{"item": r["item_id"], "machine": r["machine_type"], "title": r["title"],
                        "blocking issues": r["blocking"], "submitted by": r["submitted_by"] or "-"} for r in mine],
                      use_container_width=True)
 
-    st.subheader("Recent decisions")
-    if not dash["recent"]:
-        st.text("No decisions yet.")
-    else:
-        st.dataframe([{"item": r["item_id"], "decision": r["status"], "by": r["decided_by"],
-                       "at": (r["decided_at"] or "")[:16], "note / reason": r["decision_note"] or "-",
-                       "title": r["title"]} for r in dash["recent"]], use_container_width=True)
+    c_left, c_right = st.columns([1.5, 1])
+    with c_left:
+        theme.section_header("RECENT DECISIONS")
+        if not dash["recent"]:
+            st.text("no data yet")
+        else:
+            st.dataframe([{"item": r["item_id"], "decision": r["status"], "by": r["decided_by"],
+                           "at": (r["decided_at"] or "")[:16], "note / reason": r["decision_note"] or "-",
+                           "title": r["title"]} for r in dash["recent"]], use_container_width=True)
+    with c_right:
+        theme.section_header("DECISIONS BY DAY")
+        dec_days = Counter((r.get("decided_at") or "")[:10] for r in dash["recent"] if r.get("decided_at"))
+        if dec_days:
+            st.bar_chart({"decisions": dict(sorted(dec_days.items()))})
+        else:
+            st.text("no data yet")
 
 
 main()
