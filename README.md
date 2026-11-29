@@ -254,6 +254,38 @@ Prompts and thresholds are tuned on the dev split only.
 
 ---
 
+## Portal (Worker / Reviewer / Admin)
+
+A role-separated web portal built around Pipeline A and Pipeline B (`project/ui/app.py`, `project/portal/`).
+
+### How to Run
+
+1. Prepare an isolated portal store copy and `portal.sqlite3` database (never writes to `.local-data/store` or `.factory_memory`):
+   ```bash
+   python scripts/portal_prepare.py
+   ```
+   This copies `.local-data/store` to `.local-data/portal-store`, initializes `.local-data/portal-demo/portal.sqlite3`, creates one demo `Worker`, `Reviewer`, and `Admin` with randomly generated passwords printed **once** to stdout, and prints the exact environment export lines for **bash** and **PowerShell**.
+2. Export `PORTAL_STORAGE_ROOT` and `FACTORY_MEMORY_STORAGE` using the lines printed by `portal_prepare.py`, then launch:
+   ```bash
+   streamlit run project/ui/app.py
+   ```
+
+### Roles & Capabilities
+
+- **Worker:** `Worker Dashboard` (default), `Chat` (troubleshooting with optional asset ID, safety notes above steps, feedback, and issue reporting), `Knowledge Search`, `My Reports`, `Submit Knowledge`, `My Submissions`, and `Roadmap`.
+- **Reviewer:** `Review Queue`, `Review History`, `Approved Knowledge`, `Issues & Escalations`, and `Roadmap`.
+- **Admin:** `Admin Dashboard` (default, with read-only store/queue consistency check), `Users & Roles`, `Agent & Safety Monitor`, `Audit Log`, `Settings` (read-only, no secrets), `Trace Viewer` (real/fake and UI/test filters), and `Roadmap`. **Admin has no approval rights.**
+
+### Security, Storage & Scope Disclaimers
+
+- **Demo-grade authentication:** `scrypt`-hashed passwords in `portal.sqlite3`, three fixed roles (`Worker`, `Reviewer`, `Admin`), one role per account, and lockout after repeated failed login attempts. No SSO and no password recovery.
+- **Storage guards:** Both `PORTAL_STORAGE_ROOT` and `FACTORY_MEMORY_STORAGE` must be set to isolated directories. The portal refuses to start if `FACTORY_MEMORY_STORAGE` is unset or if either path overlaps `.local-data/store`, `FACTORY_MEMORY_BENCHMARK_STORE`, `.factory_memory`, or each other.
+- **Feedback & reports never change retrieval:** Helpful/not-helpful votes, repair outcomes, issue reports, and escalation decisions are stored in `portal.sqlite3` for human review only; retrieval and the benchmark never read them.
+- **Provenance badges:** Every cited or searched record is labelled `seeded synthetic` (`verified_by` starting with `synthetic-generator`) or `reviewer-approved`.
+- **Benchmark scope caveat:** Benchmark claims cover machine-type queries only; asset-scoped queries (`machine_id`) were not benchmarked.
+
+---
+
 ## Repository layout
 
 ```
