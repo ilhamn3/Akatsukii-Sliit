@@ -56,8 +56,8 @@ def test_login_and_role_based_navigation(monkeypatch: pytest.MonkeyPatch, tmp_pa
     r = Principal(2, "r1", "Reviewer")
     a = Principal(3, "a1", "Admin")
     with patch("project.ui.app.st.Page", side_effect=lambda path, **kw: kw["title"]):
-        assert pages_for_principal(w) == ["Chat"]
-        assert pages_for_principal(r) == ["Review Queue"]
+        assert pages_for_principal(w) == ["Chat", "Knowledge Search", "My Reports"]
+        assert pages_for_principal(r) == ["Review Queue", "Approved Knowledge", "Issues & Escalations"]
         assert pages_for_principal(a) == [
             "Admin Dashboard",
             "Users & Roles",
