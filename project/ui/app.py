@@ -19,7 +19,11 @@ if str(ROOT) not in sys.path:
 from project.portal.auth import AuthError, Principal, login, seed_admin_from_env  # noqa: E402
 from project.portal.db import ensure_schema, get_portal_db  # noqa: E402
 from project.portal.rbac import has_permission  # noqa: E402
-from project.portal.storage import StorageGuardError, get_portal_storage_root  # noqa: E402
+from project.portal.storage import (  # noqa: E402
+    StorageGuardError,
+    get_portal_storage_root,
+    validate_portal_knowledge_store,
+)
 
 UI_DIR = Path(__file__).resolve().parent
 
@@ -112,8 +116,9 @@ def main() -> None:
 
     try:
         storage_root = get_portal_storage_root()
+        validate_portal_knowledge_store(portal_root=storage_root)
     except StorageGuardError as exc:
-        st.error(str(exc))
+        st.error(f"{exc} (Run `python scripts/portal_prepare.py` first.)")
         st.stop()
         return
 
