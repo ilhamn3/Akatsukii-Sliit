@@ -32,7 +32,10 @@ def pages_for_principal(principal: Principal) -> List[Any]:
     """Return the `st.Page` list permitted for `principal`'s role."""
     pages: List[Any] = []
     if has_permission(principal, "chat:ask"):
-        pages.append(st.Page(str(UI_DIR / "chat_page.py"), title="Chat", icon="💬", default=True))
+        pages.append(
+            st.Page(str(UI_DIR / "pages" / "0_Worker_Dashboard.py"), title="Worker Dashboard", icon="🏠", default=True)
+        )
+        pages.append(st.Page(str(UI_DIR / "chat_page.py"), title="Chat", icon="💬"))
     if has_permission(principal, "chat:ask") and has_permission(principal, "knowledge:view"):
         pages.append(st.Page(str(UI_DIR / "pages" / "8_Knowledge_Search.py"), title="Knowledge Search", icon="📚"))
     if has_permission(principal, "issue:report"):
@@ -106,6 +109,14 @@ def pages_for_principal(principal: Principal) -> List[Any]:
                 title="Trace Viewer",
                 icon="🔍",
                 default=not pages,
+            )
+        )
+    if has_permission(principal, "knowledge:view"):
+        pages.append(
+            st.Page(
+                str(UI_DIR / "pages" / "12_Roadmap.py"),
+                title="Roadmap",
+                icon="🗺️",
             )
         )
     return pages
