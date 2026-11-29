@@ -87,60 +87,63 @@ def test_admin_stats_cards_audit_settings_and_consistency(monkeypatch: pytest.Mo
         with pytest.raises(AuthorizationError):
             admin_stats.run_consistency_check(worker)
 
-        # Fake store & queue projection objects
-        class _Ep:
-            def __init__(self, eid, vb, mid=None):
-                self.episode_id = eid
-                self.verified_by = vb
-                self.machine_id = mid
+        # A REAL store and queue in temp files (fakes hid the record.machine_id bug): two seeded
+        # fixtures, one reviewer-approved and one 'unknown' episode; queue drift in both directions.
+        from project.agents.a3_validation import validate_draft
+        from project.store.knowledge_store import KnowledgeStore
+        from project.store.models import VerifiedEpisode
+        from project.store.review_queue import ReviewQueue
+        from tests.validation_helpers import SHA_B, HashEmbedder, make_draft
 
-        class _Item:
-            def __init__(self, iid, eid, status):
-                self.item_id = iid
-                self.episode_id = eid
-                self.status = status
+        store_path = tmp_path / "knowledge" / "store" / "repairs.sqlite3"
+        queue_path = tmp_path / "knowledge" / "review" / "queue.sqlite3"
+        store = KnowledgeStore(store_path, embedder=HashEmbedder())
+        raw = json.loads((Path(__file__).parents[1] / "fixtures" / "store" / "verified_episodes.json")
+                         .read_text(encoding="utf-8"))
+        for e in raw:
+            store.put_verified(VerifiedEpisode.model_validate(e), trace_id="TR-TEST-SEED")
+        for eid, who in (("EP-APPROVED", "r1"), ("EP-3", "unknown")):
+            ep = json.loads(json.dumps(raw[0]))
+            ep.update(episode_id=eid, verified_by=who)
+            ep["record"].update(evidence_id=f"EV-{eid}", machine_id="CNC-01")
+            store.put_verified(VerifiedEpisode.model_validate(ep), trace_id="TR-TEST-SEED")
+        queue = ReviewQueue(queue_path, store=store)
 
-        class _FakeStore:
-            def __init__(self, **kw):
-                pass
+        def enqueue(**kw):
+            draft = make_draft(tmp_path, **kw)
+            return queue.enqueue(draft, validate_draft(draft, trace_id="TR-T", queue=queue, store=store),
+                                 trace_id="TR-T")
 
-            def projection(self, **kw):
-                return type("P", (), {
-                    "episodes": [
-                        _Ep("EP-1", "synthetic-generator (not human-reviewed)", "CNC-01"),
-                        _Ep("EP-2", "reviewer:r1", "PRESS-02"),
-                        _Ep("EP-3", "unknown", None),
-                    ]
-                })()
+        missing = enqueue(complete=True)            # will be "approved" with no episode in the store
+        stuck = enqueue(complete=True, sha=SHA_B)   # its episode will be in the store, item still pending
+        enqueue(complete=True, sha="c" * 64)        # an ordinary pending item
+        import sqlite3 as _sqlite3
+        with _sqlite3.connect(queue_path) as qdb:
+            qdb.execute("UPDATE review_items SET status='approved' WHERE item_id=?", (missing.item_id,))
+        stuck_ep = json.loads(json.dumps(raw[0]))
+        stuck_ep.update(episode_id=stuck.episode_id, verified_by="r1")
+        stuck_ep["record"].update(evidence_id=f"EV-{stuck.episode_id[3:]}")
+        store.put_verified(VerifiedEpisode.model_validate(stuck_ep), trace_id="TR-TEST-PARTIAL")
 
-        class _FakeQueue:
-            def __init__(self, **kw):
-                pass
-
-            def list_items(self, *, status=None, limit=100):
-                items = [
-                    _Item("REV-1", "EP-2", "approved"),
-                    _Item("REV-2", "EP-MISSING", "approved"),
-                    _Item("REV-3", None, "pending"),
-                ]
-                return [i for i in items if status is None or i.status == status]
-
-        with patch("project.store.knowledge_store.KnowledgeStore", _FakeStore), \
-             patch("project.store.review_queue.ReviewQueue", _FakeQueue):
+        with patch("project.store.knowledge_store.KnowledgeStore",
+                   lambda db_path=None, **kw: KnowledgeStore(store_path, embedder=HashEmbedder())),              patch("project.store.review_queue.ReviewQueue",
+                   lambda db_path=None, store=None, **kw: ReviewQueue(queue_path, store=store)):
             dash = admin_stats.get_admin_dashboard(conn, admin)
             assert dash["users_by_role"]["Admin"] == 1
             assert dash["users_by_role"]["Worker"] == 1
-            assert dash["knowledge"]["seeded"] == 1
-            assert dash["knowledge"]["reviewer_approved"] == 1
-            assert dash["pending_reviews"]["pending_count"] == 1
-            assert "CNC-01" in dash["machines"]["assets"]
+            assert dash["knowledge"]["seeded"] == 2          # 'synthetic-fixture-author', as Knowledge Search
+            assert dash["knowledge"]["reviewer_approved"] == 2
+            assert dash["knowledge"]["total"] == 5
+            assert dash["pending_reviews"]["pending_count"] == 2
+            assert dash["machines"]["machine_types"] == ["air_compressor", "cnc_lathe", "conveyor_line",
+                                                         "hydraulic_press", "injection_moulding"]
+            assert {"CNC-01", "SYN-CV-01", "SYN-AC-01"} <= set(dash["machines"]["assets"])
 
             report = admin_stats.run_consistency_check(admin)
             assert report["ok"] is False
-            assert len(report["approved_missing_store"]) == 1
-            assert report["approved_missing_store"][0]["episode_id"] == "EP-MISSING"
-            assert len(report["invalid_provenance"]) == 1
-            assert report["invalid_provenance"][0]["episode_id"] == "EP-3"
+            assert [r["item_id"] for r in report["approved_missing_store"]] == [missing.item_id]
+            assert [r["episode_id"] for r in report["store_episode_not_approved"]] == [stuck.episode_id]
+            assert [r["episode_id"] for r in report["invalid_provenance"]] == ["EP-3"]
 
         # Store/queue error -> card says unavailable instead of crashing
         with patch("project.store.knowledge_store.KnowledgeStore", side_effect=RuntimeError("db down")), \

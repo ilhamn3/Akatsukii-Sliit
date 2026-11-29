@@ -16,10 +16,14 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from project.portal.auth import AuthError, Principal, login, seed_admin_from_env  # noqa: E402
+from project.portal.auth import AuthError, Principal, login, refresh_principal, seed_admin_from_env  # noqa: E402
 from project.portal.db import ensure_schema, get_portal_db  # noqa: E402
 from project.portal.rbac import has_permission  # noqa: E402
-from project.portal.storage import StorageGuardError, get_portal_storage_root  # noqa: E402
+from project.portal.storage import (  # noqa: E402
+    StorageGuardError,
+    get_portal_storage_root,
+    validate_knowledge_storage_root,
+)
 
 UI_DIR = Path(__file__).resolve().parent
 
@@ -107,12 +111,31 @@ def pages_for_principal(principal: Principal) -> List[Any]:
     return pages
 
 
+def _signed_out_page() -> None:
+    """Placeholder page used before sign-in; the login form is rendered by main()."""
+
+
+def _hide_page_list() -> None:
+    """Register one hidden page so Streamlit does not auto-list `project/ui/pages/` in the sidebar.
+
+    Without a `st.navigation` call in the run (sign-in screen, storage error), Streamlit falls
+    back to listing every file in `pages/`. The pages still refuse access, but the list leaks
+    the page names, so every early exit calls this first.
+    """
+    st.navigation([st.Page(_signed_out_page, title="Sign in", default=True)], position="hidden")
+
+
 def main() -> None:
     st.set_page_config(page_title="Factory Memory", page_icon="🏭", layout="wide")
 
     try:
         storage_root = get_portal_storage_root()
+        # Chat, Knowledge Search and the review pages all read the KnowledgeStore named by
+        # FACTORY_MEMORY_STORAGE, and every read writes an audit row there: refuse the
+        # benchmark store and the repo default before anything opens it.
+        validate_knowledge_storage_root()
     except StorageGuardError as exc:
+        _hide_page_list()
         st.error(str(exc))
         st.stop()
         return
@@ -123,7 +146,21 @@ def main() -> None:
         seed_admin_from_env(conn)
 
         principal: Principal | None = st.session_state.get("principal")
+        if principal is not None:
+            # Re-read the account every run: a deactivation or role change applies at once,
+            # not only at the next sign-in.
+            current = refresh_principal(conn, principal)
+            if current is None:
+                st.session_state.pop("principal", None)
+                st.session_state["portal_signed_out_reason"] = "Your account is no longer active. Sign in again."
+            elif current != principal:
+                st.session_state["principal"] = current
+            principal = current
         if principal is None:
+            _hide_page_list()
+            reason = st.session_state.pop("portal_signed_out_reason", None)
+            if reason:
+                st.warning(reason)
             st.title("🏭 Factory Memory Portal")
             st.caption(
                 "Demo-grade authentication (scrypt-hashed passwords, three fixed roles, one role per account)."

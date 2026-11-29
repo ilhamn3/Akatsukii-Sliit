@@ -125,6 +125,8 @@ def reset_password(
 ) -> None:
     """Reset a user's password and clear lockout counters, auditing the reset."""
     require(principal, "admin:users")
+    if len(new_password or "") < 8:  # Same rule as create_user.
+        raise ValueError("Password must be at least 8 characters long.")
     row = conn.execute(
         "SELECT id, username FROM users WHERE username = ?",
         (username.strip(),),

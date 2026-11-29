@@ -155,3 +155,22 @@ and checks a permission from `project/portal/rbac.py` first.
 - `list_escalations(conn, principal, *, log_path=None)` (`issue:triage`): tickets with the Reviewer decision joined in; open first, newest first.
 - `set_escalation_status(conn, principal, *, ticket_id, trace_id, ticket_timestamp, status, reason, log_path=None)` (`issue:triage`): `status` is `"acknowledged"`, `"resolved"` or `"dismissed"`; reason required; the ticket must exist in the log. Keyed on ticket ID + trace ID + timestamp, because ticket IDs repeat.
 - Every write goes through `project.portal.db.audit()`. None of these tables is read by retrieval, the KnowledgeStore or the benchmark.
+
+### `submissions.py` (table `submissions` in `portal.sqlite3`)
+
+Signatures are `fn(conn, principal, ...)`; `queue=` / `store=` let tests inject a ReviewQueue and KnowledgeStore (default: the ones under `FACTORY_MEMORY_STORAGE`, refused if that is the benchmark store or `.factory_memory`).
+
+- `submit(conn, principal, form, *, previous_submission_id=None, queue=None, store=None, llm_client=None) -> dict` (`submission:create`): runs A2 then A3 now (one LLM call; with `FACTORY_FAKE_LLM=1` a canned offline extraction of the structured fields, marked `offline_fixture_output`). Returns `{id, queue_item_id, extraction_status, extraction_error, status}`. A failed extraction is kept with its reason; an identical resubmission by the same user is refused.
+- `resubmit(conn, principal, old_id, form, **kw)` (`submission:create`): only your own rejected or failed submission, once.
+- `status_of(conn, submission_id, *, queue=None) -> str`: `"pending_review"`, `"approved"`, `"rejected"`, `"extraction_failed"`, or **`"extracting"`** (A2/A3 still running for it). Computed from the queue, never stored.
+- `my_submissions(conn, principal, *, queue=None) -> list[dict]` (`submission:view_own`): display status (`extracting`, `extraction_failed`, `pending`, `under_review`, `approved`, `rejected`, `resubmitted`), reviewer, decision note, corrected fields, published episode, `unseen`.
+- `unseen_decisions(...)`, `mark_seen(conn, principal)`: "new decision" notices from a `submissions_seen` row in `portal_audit` (no notifications table).
+- Form fields (`project/portal/text_capture.py`): `machine_type` (required; one of the five catalogue machines), `asset_id`, `symptoms`, `root_cause`, `steps`, `tools`, `parts`, `failed_attempts` (`[{action, outcome, why_failed}]`), `safety_precautions`, `outcome`, `notes`, `source_trace_id`. List fields take a list or one entry per line.
+
+### `review.py` (table `claims` in `portal.sqlite3`)
+
+- `list_queue(conn, principal, *, status="pending", priority=None, machine=None, claimed="any", search=None, sort="priority", limit=200)` (`review:view`); `item_detail(conn, principal, item_id)` (`review:view`).
+- `claim(conn, principal, item_id)` / `release(conn, principal, item_id)` (`review:claim`): one open claim per item; you cannot claim your own submission.
+- `approve_with_corrections(conn, principal, item_id, corrections=None, *, note=None)` (`review:approve`) and `reject(conn, principal, item_id, reason)` (`review:reject`): need your own open claim, never on your own submission; go through the unchanged `ReviewQueue.approve` / `reject`; `verified_by` is the signed-in username.
+- `corrections_from_edits(item_json, edits)`, `unresolved_blocking(item_json, corrections)`: the full-field editor's corrections and the blocking issues they leave.
+- `history(conn, principal, *, item_id=None, actor=None, action=None)` (`review:view`): queue events plus claims; `dashboard(conn, principal)` (`review:view`); `workload(conn, principal=None) -> [{reviewer, open_claims, completed_decisions}]` (Admin Users & Roles; `completed_decisions` is `None` if the queue cannot be opened).

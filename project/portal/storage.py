@@ -78,3 +78,49 @@ def get_portal_storage_root(storage_root: Optional[Path | str] = None) -> Path:
 def portal_db_path(storage_root: Optional[Path | str] = None) -> Path:
     """Return the validated path to `portal.sqlite3` under the portal storage root."""
     return get_portal_storage_root(storage_root) / "portal.sqlite3"
+
+
+def _forbidden_knowledge_roots() -> list[Path]:
+    roots = [DEFAULT_BENCHMARK_STORE, DEFAULT_KNOWLEDGE_STORE]
+    extra = os.getenv("FACTORY_MEMORY_BENCHMARK_STORE")
+    if extra:
+        roots.append(Path(extra))
+    return [r if r.is_absolute() else ROOT / r for r in roots]
+
+
+def assert_knowledge_path_allowed(path: Path | str) -> None:
+    """Refuse a KnowledgeStore/ReviewQueue file the portal must never read or write.
+
+    Forbidden: anything in a `.local-data/store` folder (the benchmark store; on some machines
+    `.local-data` sits beside the repository rather than inside it), the folder named by
+    `FACTORY_MEMORY_BENCHMARK_STORE`, and the repo-local default `.factory_memory`.
+    """
+    folder = Path(path).resolve().parent
+    if folder.name == "store" and folder.parent.name == ".local-data":
+        raise StorageGuardError(f"Refusing to use the benchmark store from the portal: {folder}")
+    for blocked in _forbidden_knowledge_roots():
+        if _paths_overlap(folder, blocked):
+            raise StorageGuardError(
+                f"Refusing to use {folder} from the portal (overlaps {blocked.resolve()}). "
+                "Set FACTORY_MEMORY_STORAGE to the portal's own store (scripts/setup_portal_demo.py)."
+            )
+
+
+def validate_knowledge_storage_root() -> Path:
+    """Check the KnowledgeStore root the chat, search and review pages will use (FACTORY_MEMORY_STORAGE).
+
+    Every KnowledgeStore read writes an audit row, so the portal must refuse to start, not only to
+    publish, when this points at the benchmark store or the repo-local default. Returns the root.
+    """
+    configured = os.getenv("FACTORY_MEMORY_STORAGE")
+    if not configured:
+        raise StorageGuardError(
+            "FACTORY_MEMORY_STORAGE is not set, so the portal would use the repo-local default store "
+            "(.factory_memory). Set it to the portal's own store (scripts/setup_portal_demo.py)."
+        )
+    root = Path(configured)
+    if not root.is_absolute():
+        root = ROOT / root
+    assert_knowledge_path_allowed(root / "store" / "repairs.sqlite3")
+    assert_knowledge_path_allowed(root / "review" / "review_queue.sqlite3")
+    return root.resolve()

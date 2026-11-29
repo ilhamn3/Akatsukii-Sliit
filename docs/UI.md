@@ -21,7 +21,11 @@ streamlit run project/ui/app.py
 Two folders, both git-ignored: `.local-data/portal-store` is the knowledge store the portal
 reads (loaded from the 400 seeded episodes), and `.local-data/portal-demo` holds
 `portal.sqlite3` (accounts, chat log, feedback, issue reports, escalation decisions, portal
-audit). The portal **refuses to start** on the benchmark store (`.local-data/store`).
+audit). The portal **refuses to start** on the benchmark store (`.local-data/store`), on the
+repo-local default store (`.factory_memory`), or when `FACTORY_MEMORY_STORAGE` is not set: chat,
+Knowledge Search and the review pages all read that store, and every read writes an audit row
+there. A signed-in account is re-read on every page load, so deactivating it or changing its role
+applies at once.
 
 **Portal data never changes retrieval.** Feedback, repair outcomes, issue reports and escalation
 decisions are stored for human review only; the KnowledgeStore, retrieval and the benchmark
@@ -46,8 +50,8 @@ Three fixed roles; per-user permission editing was rejected. **Admin has no appr
 
 | Role | Pages |
 |---|---|
-| Worker | Chat, Knowledge Search, My Reports |
-| Reviewer | Review Queue, Approved Knowledge, Issues & Escalations |
+| Worker | Chat, Knowledge Search, My Reports, Submit Knowledge, My Submissions |
+| Reviewer | Review Queue, Review History, Approved Knowledge, Issues & Escalations |
 | Admin | Admin Dashboard, Users & Roles, Agent & Safety Monitor, Audit Log, Settings (read-only), Trace Viewer |
 
 ### Knowledge, reports and escalations (Tharshanth)
@@ -64,7 +68,8 @@ Three fixed roles; per-user permission editing was rejected. **Admin has no appr
 - **My Reports** (Worker, `pages/10_My_Reports.py`): report one of your own recent answers as
   **incorrect** or **unsafe** in your own words, then follow its status and the reviewer's reason.
   The report keeps a snapshot of the answer you saw (diagnosis, steps, safety warnings, evidence).
-  Chat's "Report incorrect answer" button files the same kind of report.
+  Chat's "Report this answer" box files the same kind of report (incorrect or unsafe, in the
+  Worker's own words).
 - **Issues & Escalations** (Reviewer, `pages/11_Issues_Escalations.py`): issue reports with
   **unsafe-instruction reports first** and the answer snapshot. **Resolve or dismiss always needs a
   reason** (checked in code and by a database constraint). A second tab lists A8's escalation
@@ -73,18 +78,39 @@ Three fixed roles; per-user permission editing was rejected. **Admin has no appr
 - **Render rule:** anything a person typed, and any record text (which may contain reviewer
   corrections), is shown with `st.text`, never inside markdown. Tested with markdown and HTML input.
 
+### Submissions and review (Kavibarath)
+
+- **Submit Knowledge** (Worker, `pages/13_Submit_Knowledge.py`): machine type and asset, symptoms,
+  root cause, steps, tools, parts, safety precautions, failed attempts, outcome, notes. The form
+  becomes a text capture; Agent 2 extracts a draft with a source quote for every fact and Agent 3
+  validates it into the review queue (Pipeline A, unchanged). Pre-fills from a chat answer marked
+  Failed or from a resubmission; it never submits on its own. Nothing is retrievable until approved.
+- **My Submissions** (Worker, `pages/14_My_Submissions.py`): Extracting, Extraction failed,
+  Pending review, Under review (claimed), Approved, Rejected, Resubmitted, all **computed** from the
+  queue and claims; reviewer feedback shown as plain text; a "new decision" notice once; Edit and
+  resubmit for rejected or failed submissions (linked to the old one).
+- **Review Queue** (Reviewer, `pages/1_Review_Queue.py`): metrics, filters (status, priority,
+  machine, claimed), sort and search; detail with every fact and quote, issues, submitter, earlier
+  submission and history. **Claim first**; correct any field; Approve needs a confirmation tick and
+  goes through the unchanged `ReviewQueue.approve`; Reject needs a reason. The reviewer is the
+  signed-in account (no name box), and **nobody can review their own submission**.
+- **Review History** (Reviewer, `pages/12_Review_History.py`): queue decisions (`review_events`)
+  plus portal claims, with reviewer, time, corrected fields and reasons.
+- Known gap: `python -m project.store.review_queue approve` (command line) skips the claim and
+  self-approval checks; it is an operator tool.
+
 ### Implemented, in progress and planned
 
 | Feature | Status |
 |---|---|
 | Storage guard, `portal.sqlite3`, demo-grade login and lockout, role navigation | Implemented |
-| Chat with chat log, helpful / not helpful, repair outcome, report incorrect answer | Implemented |
-| Review Queue (approve / reject with corrections) | Implemented (page from before the portal) |
+| Chat with chat log, helpful / not helpful, repair outcome, report incorrect or unsafe answer | Implemented |
+| Review Queue rework (claim, full-field correction, approve / reject, reviewer from the account) | Implemented |
 | Trace Viewer; Admin Dashboard (read-only metrics, consistency check); Users & Roles; Agent & Safety Monitor; Audit Log; Settings (read-only) | Implemented |
 | Knowledge Search, Approved Knowledge, My Reports, Issues & Escalations | Implemented |
 | Demo data and accounts script (`scripts/setup_portal_demo.py`) | Implemented |
-| Worker text submissions and My Submissions; reviewer claiming, self-approval block, full-field correction, Review History, reviewer workload | In progress (submissions and review services, not on `portal/main` yet) |
-| End-to-end vertical slice test (`tests/portal/test_vertical_slice.py`) | Written first; marked expected-to-fail until the submissions and review services land |
+| Worker text submissions and My Submissions; reviewer claiming, self-approval block, full-field correction, Review History, reviewer workload | Implemented |
+| End-to-end vertical slice test (`tests/portal/test_vertical_slice.py`): submit, claim, correct, approve, Pipeline B cites the new record, Admin finds the run in the Trace Viewer | Implemented (offline: fake LLM, test embedder) |
 | Audio submission in the portal | Planned (first to cut if time runs out) |
 | Saved correction drafts with versions; archiving or marking knowledge outdated; image and document attachments; single sign-on; per-machine reviewer scope and two-person approval; editable settings; store revision in `run_meta.json`; test fixtures kept out of the real `logs/` | Planned, not built |
 | Per-user permission editing | Rejected: three fixed roles |
@@ -183,6 +209,7 @@ streamlit run project/ui/app.py
 
 #### 5. Audit Trace Viewer (`project/ui/pages/2_Trace_Viewer.py`)
 - Defaults to the last query's `trace_id` (`TR-C460BB33`) and lists recent `trace_id`s from `logs/audit_trace.jsonl`.
-- Displays all 17 agent handoffs in order (`agent`, `event`, `decision`, `latency_ms`, `stub`, `error`) as a table with expandable **Handoff Details** (`input_data` / `output_data`).
+- Displays all 17 agent handoffs in order (`agent`, `event`, `decision`, `latency_ms`, `stub`, `error`) as a table with expandable **Handoff Details** (the trace's `input_digest` / `output_digest`: truncated summaries, not full payloads).
+- "UI runs only" means runs the portal logged in its chat log (plus its own `TR-PORTAL-...` Pipeline A and review traces): Pipeline B trace IDs have no source prefix, so a prefix cannot tell a UI run from a dev-eval or benchmark run.
 
 ![Trace Viewer Page](screenshots/trace_viewer.png)

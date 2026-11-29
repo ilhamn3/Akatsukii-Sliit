@@ -13,6 +13,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from project.portal.auth import Principal  # noqa: E402
+from project.portal.db import ensure_schema, get_portal_db  # noqa: E402
 from project.portal.rbac import AuthorizationError, require  # noqa: E402
 from project.portal.services import monitoring  # noqa: E402
 
@@ -32,9 +33,16 @@ def main() -> None:
         return
 
     st.title("🛡️ Agent & Safety Monitor")
-    st.caption("Computed from real UI runs in `logs/audit_trace.jsonl` (test, eval, and fake-LLM runs excluded).")
+    st.caption("Computed from `logs/audit_trace.jsonl` for portal chat runs only (traces in the chat log); "
+               "test, evaluation, benchmark and fake-LLM runs are excluded.")
 
-    stats = monitoring.get_monitoring_stats(principal)
+    conn = get_portal_db()
+    try:
+        ensure_schema(conn)
+        ui_ids = monitoring.portal_trace_ids(conn)
+    finally:
+        conn.close()
+    stats = monitoring.get_monitoring_stats(principal, ui_trace_ids=ui_ids)
     if not stats["has_data"]:
         st.info(stats["status_message"])
 

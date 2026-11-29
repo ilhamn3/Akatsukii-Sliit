@@ -19,12 +19,17 @@ DEFAULT_CONFIG_PATH = ROOT / "project" / "core" / "config.yaml"
 
 
 def _classify_provenance(verified_by: Optional[str]) -> str:
+    """Same rule as the knowledge pages' badge (services/knowledge.provenance_badge).
+
+    'synthetic...' is seeded data (generator or fixture author); an empty or placeholder name is
+    'unclassified' and reported by the consistency check; anything else is a reviewer.
+    """
+    from project.portal.services.knowledge import SEEDED, provenance_badge
+
     vb = str(verified_by or "").strip()
-    if vb.startswith("synthetic-generator"):
-        return "seeded"
-    if vb and vb.lower() not in {"unknown", "none"}:
-        return "reviewer-approved"
-    return "unclassified"
+    if not vb or vb.lower() in {"unknown", "none"}:
+        return "unclassified"
+    return "seeded" if provenance_badge(vb)["badge"] == SEEDED else "reviewer-approved"
 
 
 def get_admin_dashboard(
@@ -52,7 +57,9 @@ def get_admin_dashboard(
     try:
         ap = aliases_path or DEFAULT_ALIASES_PATH
         raw_aliases = yaml.safe_load(ap.read_text(encoding="utf-8")) or {}
-        m_map = raw_aliases.get("machine_types") or raw_aliases
+        # Canonical machine types are the keys of `machines` (the file's other top-level keys are
+        # resolver settings such as version and replacements).
+        m_map = raw_aliases.get("machines") or {}
         if isinstance(m_map, dict):
             machines_card["machine_types"] = sorted(str(k) for k in m_map.keys())
     except Exception as exc:
@@ -75,7 +82,7 @@ def get_admin_dashboard(
                 seeded += 1
             elif prov == "reviewer-approved":
                 approved += 1
-            mid = getattr(ep, "machine_id", None)
+            mid = getattr(getattr(ep, "record", None), "machine_id", None)  # VerifiedEpisode.record
             if mid:
                 assets.add(str(mid))
         knowledge_card["seeded"] = seeded
@@ -122,7 +129,19 @@ def run_consistency_check(
     store_db_path: Optional[Path] = None,
     queue_db_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    """Read-only consistency check across ReviewQueue and KnowledgeStore."""
+    """Read-only consistency check across ReviewQueue and KnowledgeStore.
+
+    `ReviewQueue.approve()` writes the store before it marks the item approved, and the two are
+    separate SQLite files. The check reports both ways that can drift:
+
+    * `approved_missing_store`: an approved queue item whose episode is not in the store;
+    * `store_episode_not_approved`: a store episode that has queue items but none approved
+      (the store write committed and the queue update did not).
+
+    Seeded episodes never went through the queue, so an episode with no queue item at all is
+    not an inconsistency. `invalid_provenance` lists episodes with an empty or placeholder
+    `verified_by`.
+    """
     require(principal, "admin:dashboard")
     from project.store.knowledge_store import KnowledgeStore
     from project.store.review_queue import ReviewQueue
@@ -131,41 +150,39 @@ def run_consistency_check(
     queue = ReviewQueue(db_path=queue_db_path, store=store)
 
     episodes = store.projection(trace_id="TR-PORTAL-CONSISTENCY").episodes or []
-    store_ids = {str(getattr(ep, "episode_id", "")) for ep in episodes if getattr(ep, "episode_id", None)}
-    all_items = queue.list_items(status=None, limit=10000)
+    store_ids = {str(ep.episode_id) for ep in episodes}
+    all_items = queue.list_items(status=None, limit=100000)
 
-    queue_items_missing_store: List[Dict[str, Any]] = []
     approved_missing_store: List[Dict[str, Any]] = []
+    by_episode: Dict[str, List[Any]] = {}
     for item in all_items:
-        ep_id = getattr(item, "episode_id", None)
-        status = getattr(item, "status", "")
-        if ep_id and str(ep_id) not in store_ids:
-            entry = {"item_id": item.item_id, "episode_id": str(ep_id), "status": status}
-            if status == "approved":
-                approved_missing_store.append(entry)
-            if status in {"approved", "published"}:
-                queue_items_missing_store.append(entry)
-        elif status == "approved" and not ep_id:
-            entry = {"item_id": item.item_id, "episode_id": None, "status": status}
-            approved_missing_store.append(entry)
-            queue_items_missing_store.append(entry)
+        ep_id = str(item.episode_id) if item.episode_id else None
+        if ep_id:
+            by_episode.setdefault(ep_id, []).append(item)
+        if item.status == "approved" and (not ep_id or ep_id not in store_ids):
+            approved_missing_store.append({"item_id": item.item_id, "episode_id": ep_id, "status": item.status})
 
-    invalid_provenance: List[Dict[str, Any]] = []
-    for ep in episodes:
-        vb = getattr(ep, "verified_by", None)
-        if _classify_provenance(vb) not in {"seeded", "reviewer-approved"}:
-            invalid_provenance.append({
-                "episode_id": getattr(ep, "episode_id", ""),
-                "verified_by": vb,
+    store_episode_not_approved: List[Dict[str, Any]] = []
+    for ep_id in sorted(store_ids & set(by_episode)):
+        items = by_episode[ep_id]
+        if not any(i.status == "approved" for i in items):
+            store_episode_not_approved.append({
+                "episode_id": ep_id,
+                "queue_items": [{"item_id": i.item_id, "status": i.status} for i in items],
             })
 
-    ok = not (queue_items_missing_store or approved_missing_store or invalid_provenance)
+    invalid_provenance = [
+        {"episode_id": ep.episode_id, "verified_by": ep.verified_by}
+        for ep in episodes if _classify_provenance(ep.verified_by) == "unclassified"
+    ]
+
+    ok = not (approved_missing_store or store_episode_not_approved or invalid_provenance)
     return {
         "ok": ok,
         "total_queue_items": len(all_items),
         "total_store_episodes": len(episodes),
-        "queue_items_missing_store": queue_items_missing_store,
         "approved_missing_store": approved_missing_store,
+        "store_episode_not_approved": store_episode_not_approved,
         "invalid_provenance": invalid_provenance,
     }
 
@@ -213,22 +230,39 @@ def get_settings_info(
     *,
     config_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    """Return read-only non-secret portal settings, enforcing `admin:settings`."""
+    """Read-only, non-secret settings, enforcing `admin:settings`.
+
+    The model comes from the environment the LLM client reads (LLM_PROVIDER, GEMINI_MODEL or
+    PRIMARY_LLM_MODEL); config.yaml has no model setting. Thresholds are read from config.yaml
+    (benchmark-frozen; never written here). API keys are never read or returned.
+    """
     require(principal, "admin:settings")
+    import os
+
     storage_name = get_portal_storage_root().name
-    model_name = "unknown"
+    provider = (os.getenv("LLM_PROVIDER") or "gemini").strip().lower()
+    model_var = "GEMINI_MODEL" if provider == "gemini" else "PRIMARY_LLM_MODEL"
+    model = (os.getenv(model_var) or "").strip()
+    model_name = f"{provider}:{model}" if model else f"{provider}: {model_var} not set (client default applies)"
+    thresholds: Dict[str, Any] = {}
     try:
         cfg_file = config_path or DEFAULT_CONFIG_PATH
         cfg = yaml.safe_load(cfg_file.read_text(encoding="utf-8")) or {}
-        model_name = str(
-            (cfg.get("llm") or {}).get("model")
-            or cfg.get("default_model")
-            or "gemini-3.5-flash-lite"
-        )
-    except Exception:
-        model_name = "unavailable"
+        system = cfg.get("system") or {}
+        for key in ("abstention_similarity_threshold", "safety_max_revision_loops", "confidence_threshold_review",
+                    "duplicate_similarity_threshold", "llm_only_concerns_block", "retrieval_backend"):
+            if key in system:
+                thresholds[key] = system[key]
+        for key, value in (cfg.get("retrieval") or {}).items():
+            thresholds[f"retrieval.{key}"] = value
+    except Exception as exc:
+        thresholds = {"status": f"unavailable ({type(exc).__name__})"}
+    knowledge_root = os.getenv("FACTORY_MEMORY_STORAGE")
     return {
         "storage_root_name": storage_name,
+        "knowledge_root_name": Path(knowledge_root).name if knowledge_root else None,
         "schema_version": SCHEMA_VERSION,
         "model_name": model_name,
+        "fake_llm": os.getenv("FACTORY_FAKE_LLM") == "1",
+        "thresholds": thresholds,
     }
