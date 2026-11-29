@@ -167,11 +167,13 @@ def test_admin_has_no_approval_rights():
 
     try:
         review_mod = importlib.import_module("project.portal.services.review")
-        for fn_name in ("approve_with_corrections", "claim", "reject"):
+        # Services are fn(conn, principal, ...) and check the permission first, so no
+        # connection or queue is touched before the refusal.
+        for fn_name, extra in (("approve_with_corrections", ()), ("claim", ()), ("reject", ("not accurate",))):
             fn = getattr(review_mod, fn_name, None)
             if callable(fn):
                 with pytest.raises(AuthorizationError):
-                    fn(admin, "REV-1")
+                    fn(None, admin, "REV-1", *extra)
     except ModuleNotFoundError:
         pass
 
