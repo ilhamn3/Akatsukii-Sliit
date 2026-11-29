@@ -7,9 +7,6 @@ from pathlib import Path
 
 UI_DIR = Path(__file__).resolve().parents[2] / "project" / "ui"
 
-# No exemptions: the reworked Review Queue page calls project.portal.services.review only.
-LEGACY_EXEMPTIONS: set[tuple[str, str]] = set()
-
 
 def test_no_direct_store_or_queue_imports_in_ui():
     violations: list[str] = []
@@ -20,13 +17,10 @@ def test_no_direct_store_or_queue_imports_in_ui():
             if isinstance(node, ast.Import):
                 for alias in node.names:
                     if alias.name.startswith("project.store") or alias.name.startswith("project.review_queue"):
-                        if (rel, alias.name) not in LEGACY_EXEMPTIONS:
-                            violations.append(f"{rel}: import {alias.name}")
+                        violations.append(f"{rel}: import {alias.name}")
             elif isinstance(node, ast.ImportFrom):
                 mod = node.module or ""
                 if mod.startswith("project.store") or mod.startswith("project.review_queue"):
                     for alias in node.names:
-                        full = f"{mod}.{alias.name}" if mod else alias.name
-                        if (rel, full) not in LEGACY_EXEMPTIONS and (rel, mod) not in LEGACY_EXEMPTIONS:
-                            violations.append(f"{rel}: from {mod} import {alias.name}")
+                        violations.append(f"{rel}: from {mod} import {alias.name}")
     assert not violations, f"Direct store/queue imports found in project/ui: {violations}"
