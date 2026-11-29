@@ -46,8 +46,8 @@ Three fixed roles; per-user permission editing was rejected. **Admin has no appr
 
 | Role | Pages |
 |---|---|
-| Worker | Chat, Knowledge Search, My Reports |
-| Reviewer | Review Queue, Approved Knowledge, Issues & Escalations |
+| Worker | Chat, Knowledge Search, My Reports, Submit Knowledge, My Submissions |
+| Reviewer | Review Queue, Review History, Approved Knowledge, Issues & Escalations |
 | Admin | Admin Dashboard, Users & Roles, Agent & Safety Monitor, Audit Log, Settings (read-only), Trace Viewer |
 
 ### Knowledge, reports and escalations (Tharshanth)
@@ -83,8 +83,8 @@ Three fixed roles; per-user permission editing was rejected. **Admin has no appr
 | Trace Viewer; Admin Dashboard (read-only metrics, consistency check); Users & Roles; Agent & Safety Monitor; Audit Log; Settings (read-only) | Implemented |
 | Knowledge Search, Approved Knowledge, My Reports, Issues & Escalations | Implemented |
 | Demo data and accounts script (`scripts/setup_portal_demo.py`) | Implemented |
-| Worker text submissions and My Submissions; reviewer claiming, self-approval block, full-field correction, Review History, reviewer workload | In progress (submissions and review services, not on `portal/main` yet) |
-| End-to-end vertical slice test (`tests/portal/test_vertical_slice.py`) | Written first; marked expected-to-fail until the submissions and review services land |
+| Worker text submissions (Submit Knowledge) and My Submissions; reviewer claiming, self-approval block, approve with corrections, Review History, reviewer workload | Implemented (`services/submissions.py`, `services/review.py`, #79, #80) |
+| End-to-end vertical slice test (`tests/portal/test_vertical_slice.py`) | Still marked expected-to-fail: it calls `submissions.submit()` with an older signature, so it does not yet exercise the real path. Needs updating to the merged services |
 | Audio submission in the portal | Planned (first to cut if time runs out) |
 | Saved correction drafts with versions; archiving or marking knowledge outdated; image and document attachments; single sign-on; per-machine reviewer scope and two-person approval; editable settings; store revision in `run_meta.json`; test fixtures kept out of the real `logs/` | Planned, not built |
 | Per-user permission editing | Rejected: three fixed roles |

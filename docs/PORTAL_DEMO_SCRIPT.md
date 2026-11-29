@@ -1,8 +1,8 @@
 # Portal demo script (video and Grand Finale)
 
-What to click and what to say, page by page. Part 1 runs on what is on `portal/main` today.
-Part 2, the full vertical slice, needs the submissions and review services; run it once
-`tests/portal/test_vertical_slice.py` passes (it is marked expected-to-fail until then).
+What to click and what to say, page by page. Both parts use pages that are on `portal/main`.
+Part 2 is the full vertical slice; rehearse it by hand first, because its scripted test
+(`tests/portal/test_vertical_slice.py`) still needs updating to the merged services.
 
 **Before recording**
 
@@ -31,7 +31,11 @@ Part 2, the full vertical slice, needs the submissions and review services; run 
 | 9 | Reviewer | **Approved Knowledge** | "Records a reviewer approved, with their full provenance: the source, the evidence quotes, and which fields the reviewer corrected." (Before Part 2 this list may be empty; say so.) |
 | 10 | Admin | Sign in as the Admin. **Audit Log**, then **Trace Viewer** on the chat's trace ID | "Every portal action is audited, and every answer can be traced agent by agent. The Admin can see everything but cannot approve knowledge." |
 
-## Part 2: the vertical slice (when the services land)
+## Part 2: the vertical slice
+
+The submissions and review services and pages are merged (#79, #80). Rehearse this path end to
+end on the demo store before recording; the scripted test for it still needs updating to the
+merged services (see `docs/UI.md`).
 
 | # | Who | Click | Say |
 |---|---|---|---|
