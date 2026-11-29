@@ -146,18 +146,23 @@ def login(
     if row is None:
         raise AuthError("Invalid username or password.")
 
-    if not row["is_active"]:
-        raise AccountInactiveError("Account is deactivated.")
-
     now = _utc_now()
+    current_attempts = int(row["failed_attempts"])
     locked_until = row["locked_until"]
     if locked_until:
         lock_dt = datetime.fromisoformat(locked_until)
         if lock_dt > now:
             raise AccountLockedError("Account is temporarily locked due to failed login attempts.")
+        # Lock expired: reset counter before evaluating the next attempt.
+        current_attempts = 0
+        conn.execute(
+            "UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = ?",
+            (row["id"],),
+        )
+        conn.commit()
 
     if not verify_password(password, row["password_hash"]):
-        attempts = int(row["failed_attempts"]) + 1
+        attempts = current_attempts + 1
         new_locked_until: Optional[str] = None
         if attempts >= max_attempts:
             new_locked_until = (now + timedelta(seconds=lockout_seconds)).isoformat()
@@ -169,6 +174,9 @@ def login(
         if new_locked_until is not None:
             raise AccountLockedError("Account locked after too many failed login attempts.")
         raise AuthError("Invalid username or password.")
+
+    if not row["is_active"]:
+        raise AccountInactiveError("Account is deactivated.")
 
     conn.execute(
         "UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = ?",

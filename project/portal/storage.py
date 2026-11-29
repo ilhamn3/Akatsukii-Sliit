@@ -19,10 +19,14 @@ class StorageGuardError(RuntimeError):
     """Raised when the portal storage root points to or inside a forbidden benchmark store."""
 
 
-def _is_same_or_inside(candidate: Path, forbidden: Path) -> bool:
+def _paths_overlap(candidate: Path, forbidden: Path) -> bool:
     cand_res = candidate.resolve()
     forb_res = forbidden.resolve()
-    return cand_res == forb_res or forb_res in cand_res.parents
+    return (
+        cand_res == forb_res
+        or forb_res in cand_res.parents
+        or cand_res in forb_res.parents
+    )
 
 
 def validate_portal_storage_root(
@@ -30,9 +34,9 @@ def validate_portal_storage_root(
     *,
     forbidden_roots: Optional[Iterable[Path | str]] = None,
 ) -> Path:
-    """Resolve and validate the portal storage root, refusing benchmark store paths."""
+    """Resolve and validate the portal storage root, refusing benchmark/store paths."""
     if storage_root is None:
-        env_val = os.getenv("PORTAL_STORAGE_ROOT") or os.getenv("FACTORY_MEMORY_STORAGE")
+        env_val = os.getenv("PORTAL_STORAGE_ROOT")
         candidate = Path(env_val) if env_val else DEFAULT_PORTAL_STORAGE
     else:
         candidate = Path(storage_root)
@@ -41,18 +45,19 @@ def validate_portal_storage_root(
         candidate = ROOT / candidate
 
     forbidden = list(forbidden_roots) if forbidden_roots is not None else [DEFAULT_BENCHMARK_STORE]
-    extra_bench = os.getenv("FACTORY_MEMORY_BENCHMARK_STORE")
-    if extra_bench:
-        forbidden.append(Path(extra_bench))
+    for env_var in ("FACTORY_MEMORY_STORAGE", "FACTORY_MEMORY_BENCHMARK_STORE"):
+        extra = os.getenv(env_var)
+        if extra:
+            forbidden.append(Path(extra))
 
     for forb in forbidden:
         forb_path = Path(forb)
         if not forb_path.is_absolute():
             forb_path = ROOT / forb_path
-        if _is_same_or_inside(candidate, forb_path):
+        if _paths_overlap(candidate, forb_path):
             raise StorageGuardError(
-                f"Refusing to start portal on benchmark store path: {candidate.resolve()} "
-                f"(conflicts with {forb_path.resolve()}). Use a dedicated portal root such as '.local-data/portal-demo'."
+                f"Refusing to start portal on store path: {candidate.resolve()} "
+                f"(overlaps with {forb_path.resolve()}). Use a dedicated portal root such as '.local-data/portal-demo'."
             )
 
     return candidate.resolve()

@@ -102,4 +102,16 @@ def main() -> None:
     st.navigation(pages).run()
 
 
-main()
+def _running_in_streamlit() -> bool:
+    if __name__ == "__main__":
+        return True
+    try:
+        from streamlit.runtime.scriptrunner import get_script_run_ctx
+
+        return get_script_run_ctx() is not None
+    except Exception:
+        return False
+
+
+if _running_in_streamlit():
+    main()

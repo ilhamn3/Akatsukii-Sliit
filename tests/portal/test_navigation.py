@@ -19,7 +19,7 @@ def test_app_refuses_benchmark_store(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("PORTAL_STORAGE_ROOT", str(DEFAULT_BENCHMARK_STORE))
     app = AppTest.from_file(str(ENTRY_PATH), default_timeout=30).run()
     err_text = "\n".join(e.value for e in app.error)
-    assert "Refusing to start portal on benchmark store path" in err_text
+    assert "Refusing to start portal on store path" in err_text
 
 
 def test_login_and_role_based_navigation(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
@@ -48,19 +48,14 @@ def test_login_and_role_based_navigation(monkeypatch: pytest.MonkeyPatch, tmp_pa
         sidebar_text = "\n".join(t.value for t in app.sidebar.text)
         assert "Signed in as w1 (Worker)" in sidebar_text
 
-    # Verify pages_for_principal mapping for all 3 roles
-    import importlib.util
-
-    spec = importlib.util.spec_from_file_location("portal_app_mod", str(ENTRY_PATH))
-    assert spec and spec.loader
+    # Verify pages_for_principal navigation titles for all 3 roles
     from project.portal.auth import Principal
-
-    # Avoid executing top-level main() by checking directly via rbac-backed helper
-    from project.portal.rbac import has_permission
+    from project.ui.app import pages_for_principal
 
     w = Principal(1, "w1", "Worker")
     r = Principal(2, "r1", "Reviewer")
     a = Principal(3, "a1", "Admin")
-    assert has_permission(w, "chat:ask") and not has_permission(w, "review:view") and not has_permission(w, "admin:trace_viewer")
-    assert has_permission(r, "review:view") and not has_permission(r, "admin:trace_viewer")
-    assert has_permission(a, "admin:trace_viewer") and not has_permission(a, "review:approve")
+    with patch("project.ui.app.st.Page", side_effect=lambda path, **kw: kw["title"]):
+        assert pages_for_principal(w) == ["Chat"]
+        assert pages_for_principal(r) == ["Review Queue"]
+        assert pages_for_principal(a) == ["Trace Viewer"]
