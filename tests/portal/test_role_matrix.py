@@ -200,8 +200,12 @@ def test_user_written_text_escaped_and_no_unescaped_st_markdown(monkeypatch: pyt
                         if isinstance(val, ast.FormattedValue):
                             expr_src = ast.get_source_segment(py_file.read_text(encoding="utf-8"), val.value) or ""
                             assert (
-                                expr_src.startswith("_esc(")
-                                or expr_src in {"num", "inst", "fault", "conf", "cit_str", "section['label']", "idx + 1"}
+                                expr_src.startswith(("_esc(", "esc(", "chip("))
+                                or expr_src in {
+                                    "num", "inst", "fault", "conf", "cit_str",
+                                    "section['label']", "idx + 1",
+                                    "safe_accent", "cap_html", "right_html",
+                                }
                             ), f"Potentially unescaped f-string in st.markdown in {py_file.name}: {src_seg}"
 
     # 5b. Runtime AppTest check with malicious markdown/HTML payload

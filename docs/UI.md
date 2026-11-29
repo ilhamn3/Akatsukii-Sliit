@@ -111,6 +111,7 @@ Three fixed roles; per-user permission editing was rejected. **Admin has no appr
 
 | Feature | Status |
 |---|---|
+| Dark-navy portal theme (`.streamlit/config.toml`, `project/ui/theme.py`), top status strip, role-coloured accents, grouped sidebar navigation | Implemented |
 | Storage guard, `portal.sqlite3`, demo-grade login and lockout, role navigation | Implemented |
 | Chat with chat log, helpful / not helpful, repair outcome, report incorrect or unsafe answer | Implemented |
 | Review Queue rework (claim, full-field correction, approve / reject, reviewer from the account) | Implemented |

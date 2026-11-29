@@ -27,6 +27,7 @@ from project.portal.auth import Principal  # noqa: E402
 from project.portal.db import ensure_schema, get_portal_db  # noqa: E402
 from project.portal.rbac import AuthorizationError, has_permission, require  # noqa: E402
 from project.portal.services import review, submissions  # noqa: E402
+from project.ui import theme  # noqa: E402
 
 try:
     st.set_page_config(page_title="Review Queue", page_icon="📝", layout="wide")
@@ -242,6 +243,7 @@ def main() -> None:
         return
     assert principal is not None
 
+    theme.section_header("REVIEWER WORKSPACE // REVIEW QUEUE")
     st.title("📝 Review Queue")
     st.caption(f"Signed in as {principal.username}: decisions are recorded under this account. Approving "
                "publishes the record to the knowledge store the chat answers from.")
@@ -259,12 +261,15 @@ def main() -> None:
             st.error(f"Review queue unavailable: {exc}")
             return
         cols = st.columns(6)
-        for col, (label, value) in zip(cols, (
-                ("Pending", dash["pending"]), ("Claimed by me", dash["claimed_by_me"]),
-                ("Completed by me", dash["completed_by_me"]), ("Approved", dash["approved"]),
-                ("Rejected", dash["rejected"]),
-                ("Median time to decision", _duration(dash["median_decision_seconds"])))):
-            col.metric(label, value)
+        for col, (label, value, acc) in zip(cols, (
+                ("Pending", dash["pending"], "reviewer"),
+                ("Claimed by me", dash["claimed_by_me"], "info"),
+                ("Completed by me", dash["completed_by_me"], "reviewer"),
+                ("Approved", dash["approved"], "success"),
+                ("Rejected", dash["rejected"], "danger" if dash["rejected"] else "neutral"),
+                ("Median decision", _duration(dash["median_decision_seconds"]), "neutral"))):
+            with col:
+                theme.card(label, value, accent=acc)
 
         f1, f2, f3, f4, f5 = st.columns(5)
         status = f1.selectbox("Status", ["pending", "approved", "rejected", "all"], key="rq_status")

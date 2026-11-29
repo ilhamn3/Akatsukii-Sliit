@@ -16,6 +16,7 @@ from project.portal.auth import Principal  # noqa: E402
 from project.portal.db import ensure_schema, get_portal_db  # noqa: E402
 from project.portal.rbac import AuthorizationError, require  # noqa: E402
 from project.portal.services import admin_stats, monitoring  # noqa: E402
+from project.ui import theme  # noqa: E402
 
 try:
     st.set_page_config(page_title="Admin Dashboard", page_icon="📊", layout="wide")
@@ -32,6 +33,7 @@ def main() -> None:
         st.stop()
         return
 
+    theme.section_header("ADMIN CONSOLE // SYSTEM OVERVIEW")
     st.title("📊 Admin Dashboard")
     conn = get_portal_db()
     try:
@@ -44,34 +46,27 @@ def main() -> None:
     c1, c2, c3, c4 = st.columns(4)
     u = data["users_by_role"]
     with c1:
-        st.metric("Users (Total)", u["total"])
-        st.text(f"Worker: {u['Worker']} | Reviewer: {u['Reviewer']} | Admin: {u['Admin']}")
+        theme.card("Users (Total)", u["total"], f"W:{u['Worker']} R:{u['Reviewer']} A:{u['Admin']}", accent="admin")
     with c2:
         m = data["machines"]
         if m["status"] == "ok":
-            st.metric("Machine Types", len(m["machine_types"]))
-            st.text(f"Distinct assets: {len(m['assets'])}")
+            theme.card("Machine Types", len(m["machine_types"]), f"Distinct assets: {len(m['assets'])}", accent="info")
         else:
-            st.metric("Machines", "unavailable")
-            st.text(f"Status: {m['status']}")
+            theme.card("Machines", "unavailable", f"Status: {m['status']}", accent="warning")
     with c3:
         k = data["knowledge"]
         if k["status"] == "ok":
-            st.metric("Knowledge Episodes", k["total"])
-            st.text(f"Seeded: {k['seeded']} | Reviewer-approved: {k['reviewer_approved']}")
+            theme.card("Knowledge Episodes", k["total"], f"Seeded: {k['seeded']} | Approved: {k['reviewer_approved']}", accent="success")
         else:
-            st.metric("Knowledge", "unavailable")
-            st.text(f"Status: {k['status']}")
+            theme.card("Knowledge", "unavailable", f"Status: {k['status']}", accent="warning")
     with c4:
         p = data["pending_reviews"]
         if p["status"] == "ok":
-            st.metric("Pending Reviews", p["pending_count"])
+            theme.card("Pending Reviews", p["pending_count"], "ReviewQueue", accent="admin")
         else:
-            st.metric("Pending Reviews", "unavailable")
-            st.text(f"Status: {p['status']}")
+            theme.card("Pending Reviews", "unavailable", f"Status: {p['status']}", accent="warning")
 
-    st.divider()
-    st.subheader("Agent & Safety Headlines")
+    theme.section_header("AGENT & SAFETY HEADLINES")
     st.caption("Portal chat runs only (traces in the chat log); fake-LLM, test, evaluation and benchmark runs "
                "are excluded. Details on the Agent & Safety Monitor page.")
     try:
