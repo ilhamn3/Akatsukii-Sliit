@@ -22,7 +22,7 @@ from project.portal.rbac import has_permission  # noqa: E402
 from project.portal.storage import (  # noqa: E402
     StorageGuardError,
     get_portal_storage_root,
-    validate_knowledge_storage_root,
+    validate_portal_knowledge_store,
 )
 
 UI_DIR = Path(__file__).resolve().parent
@@ -133,10 +133,10 @@ def main() -> None:
         # Chat, Knowledge Search and the review pages all read the KnowledgeStore named by
         # FACTORY_MEMORY_STORAGE, and every read writes an audit row there: refuse the
         # benchmark store and the repo default before anything opens it.
-        validate_knowledge_storage_root()
+        validate_portal_knowledge_store(portal_root=storage_root)
     except StorageGuardError as exc:
         _hide_page_list()
-        st.error(str(exc))
+        st.error(f"{exc} (Run `python scripts/portal_prepare.py` first.)")
         st.stop()
         return
 

@@ -92,35 +92,74 @@ def assert_knowledge_path_allowed(path: Path | str) -> None:
     """Refuse a KnowledgeStore/ReviewQueue file the portal must never read or write.
 
     Forbidden: anything in a `.local-data/store` folder (the benchmark store; on some machines
-    `.local-data` sits beside the repository rather than inside it), the folder named by
+    `.local-data` sits beside the repository rather than inside it, so the repo-relative
+    DEFAULT_BENCHMARK_STORE does not cover it), the folder named by
     `FACTORY_MEMORY_BENCHMARK_STORE`, and the repo-local default `.factory_memory`.
     """
     folder = Path(path).resolve().parent
     if folder.name == "store" and folder.parent.name == ".local-data":
-        raise StorageGuardError(f"Refusing to use the benchmark store from the portal: {folder}")
+        raise StorageGuardError(
+            f"Refusing to use the benchmark store from the portal: {folder}. "
+            "Run `python scripts/portal_prepare.py` to create a separate portal store.")
     for blocked in _forbidden_knowledge_roots():
         if _paths_overlap(folder, blocked):
             raise StorageGuardError(
                 f"Refusing to use {folder} from the portal (overlaps {blocked.resolve()}). "
-                "Set FACTORY_MEMORY_STORAGE to the portal's own store (scripts/setup_portal_demo.py)."
+                "Run `python scripts/portal_prepare.py` to create a separate portal store.")
+
+
+def validate_portal_knowledge_store(
+    store_root: Optional[Path | str] = None,
+    *,
+    portal_root: Optional[Path | str] = None,
+) -> Path:
+    """Validate that FACTORY_MEMORY_STORAGE is explicitly set to an isolated portal store.
+
+    Refuses to start if unset, if it overlaps `.local-data/store`,
+    `FACTORY_MEMORY_BENCHMARK_STORE`, `.factory_memory`, or the portal root, or if the store or
+    queue it implies sits in a `.local-data/store` folder anywhere (see
+    `assert_knowledge_path_allowed`). Chat, Knowledge Search and the review pages all read this
+    store, and every KnowledgeStore read writes an audit row there.
+    """
+    if store_root is None:
+        env_val = os.getenv("FACTORY_MEMORY_STORAGE", "").strip()
+        if not env_val:
+            raise StorageGuardError(
+                "FACTORY_MEMORY_STORAGE is not set. Run `python scripts/portal_prepare.py` "
+                "to prepare an isolated portal store and export FACTORY_MEMORY_STORAGE."
             )
+        candidate = Path(env_val)
+    else:
+        candidate = Path(store_root)
+
+    if not candidate.is_absolute():
+        candidate = ROOT / candidate
+
+    forbidden: list[Path] = [DEFAULT_BENCHMARK_STORE, DEFAULT_KNOWLEDGE_STORE]
+    extra_bench = os.getenv("FACTORY_MEMORY_BENCHMARK_STORE")
+    if extra_bench:
+        forbidden.append(Path(extra_bench))
+
+    resolved_portal = validate_portal_storage_root(portal_root) if portal_root is not None else validate_portal_storage_root()
+    forbidden.append(resolved_portal)
+
+    for forb in forbidden:
+        forb_path = Path(forb)
+        if not forb_path.is_absolute():
+            forb_path = ROOT / forb_path
+        if _paths_overlap(candidate, forb_path):
+            raise StorageGuardError(
+                f"Refusing to start portal: FACTORY_MEMORY_STORAGE ({candidate.resolve()}) "
+                f"overlaps forbidden path ({forb_path.resolve()}). "
+                "Run `python scripts/portal_prepare.py` to create a separate portal store."
+            )
+
+    # KnowledgeStore and ReviewQueue live at <root>/store and <root>/review.
+    assert_knowledge_path_allowed(candidate / "store" / "repairs.sqlite3")
+    assert_knowledge_path_allowed(candidate / "review" / "review_queue.sqlite3")
+    return candidate.resolve()
 
 
 def validate_knowledge_storage_root() -> Path:
-    """Check the KnowledgeStore root the chat, search and review pages will use (FACTORY_MEMORY_STORAGE).
-
-    Every KnowledgeStore read writes an audit row, so the portal must refuse to start, not only to
-    publish, when this points at the benchmark store or the repo-local default. Returns the root.
-    """
-    configured = os.getenv("FACTORY_MEMORY_STORAGE")
-    if not configured:
-        raise StorageGuardError(
-            "FACTORY_MEMORY_STORAGE is not set, so the portal would use the repo-local default store "
-            "(.factory_memory). Set it to the portal's own store (scripts/setup_portal_demo.py)."
-        )
-    root = Path(configured)
-    if not root.is_absolute():
-        root = ROOT / root
-    assert_knowledge_path_allowed(root / "store" / "repairs.sqlite3")
-    assert_knowledge_path_allowed(root / "review" / "review_queue.sqlite3")
-    return root.resolve()
+    """Alias of `validate_portal_knowledge_store()` for the current FACTORY_MEMORY_STORAGE."""
+    return validate_portal_knowledge_store()

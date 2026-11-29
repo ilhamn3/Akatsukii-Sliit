@@ -63,6 +63,38 @@ def test_refuses_env_benchmark_store(monkeypatch: pytest.MonkeyPatch, tmp_path: 
         validate_portal_storage_root()
 
 
+def test_validate_portal_knowledge_store(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    from project.portal.storage import validate_portal_knowledge_store
+
+    portal_root = tmp_path / "portal-demo"
+    monkeypatch.setenv("PORTAL_STORAGE_ROOT", str(portal_root))
+
+    # unset -> error
+    monkeypatch.delenv("FACTORY_MEMORY_STORAGE", raising=False)
+    with pytest.raises(StorageGuardError):
+        validate_portal_knowledge_store(portal_root=portal_root)
+
+    # equals .local-data/store -> error
+    monkeypatch.setenv("FACTORY_MEMORY_STORAGE", ".local-data/store")
+    with pytest.raises(StorageGuardError):
+        validate_portal_knowledge_store(portal_root=portal_root)
+
+    # equals .factory_memory -> error
+    monkeypatch.setenv("FACTORY_MEMORY_STORAGE", ".factory_memory")
+    with pytest.raises(StorageGuardError):
+        validate_portal_knowledge_store(portal_root=portal_root)
+
+    # overlaps portal root -> error
+    monkeypatch.setenv("FACTORY_MEMORY_STORAGE", str(portal_root))
+    with pytest.raises(StorageGuardError):
+        validate_portal_knowledge_store(portal_root=portal_root)
+
+    # valid separate dir -> ok
+    portal_store = tmp_path / "portal-store"
+    monkeypatch.setenv("FACTORY_MEMORY_STORAGE", str(portal_store))
+    assert validate_portal_knowledge_store(portal_root=portal_root) == portal_store.resolve()
+
+
 def test_allows_dedicated_portal_root(tmp_path: Path):
     portal_root = tmp_path / "portal-demo"
     db_file = portal_db_path(portal_root)

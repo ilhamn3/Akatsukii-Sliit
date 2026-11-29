@@ -109,7 +109,7 @@ Three fixed roles; per-user permission editing was rejected. **Admin has no appr
 | Trace Viewer; Admin Dashboard (read-only metrics, consistency check); Users & Roles; Agent & Safety Monitor; Audit Log; Settings (read-only) | Implemented |
 | Knowledge Search, Approved Knowledge, My Reports, Issues & Escalations | Implemented |
 | Demo data and accounts script (`scripts/setup_portal_demo.py`) | Implemented |
-| Worker text submissions and My Submissions; reviewer claiming, self-approval block, full-field correction, Review History, reviewer workload | Implemented |
+| Worker text submissions (Submit Knowledge) and My Submissions; reviewer claiming, self-approval block, full-field correction, Review History, reviewer workload | Implemented (`services/submissions.py`, `services/review.py`, #79, #80) |
 | End-to-end vertical slice test (`tests/portal/test_vertical_slice.py`): submit, claim, correct, approve, Pipeline B cites the new record, Admin finds the run in the Trace Viewer | Implemented (offline: fake LLM, test embedder) |
 | Audio submission in the portal | Planned (first to cut if time runs out) |
 | Saved correction drafts with versions; archiving or marking knowledge outdated; image and document attachments; single sign-on; per-machine reviewer scope and two-person approval; editable settings; store revision in `run_meta.json`; test fixtures kept out of the real `logs/` | Planned, not built |
