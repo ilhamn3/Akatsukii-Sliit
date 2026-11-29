@@ -18,7 +18,9 @@ ENTRY_PATH = Path(__file__).resolve().parents[2] / "project" / "ui" / "app.py"
 
 def test_worker_chat_logs_row_saves_feedback_and_shows_provenance(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     portal_root = tmp_path / "portal-demo"
+    portal_store = tmp_path / "portal-store"
     monkeypatch.setenv("PORTAL_STORAGE_ROOT", str(portal_root))
+    monkeypatch.setenv("FACTORY_MEMORY_STORAGE", str(portal_store))
     monkeypatch.setenv("FACTORY_FAKE_LLM", "1")
     conn = get_portal_db(storage_root=portal_root)
     try:

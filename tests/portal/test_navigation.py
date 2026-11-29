@@ -20,11 +20,22 @@ def test_app_refuses_benchmark_store(monkeypatch: pytest.MonkeyPatch):
     app = AppTest.from_file(str(ENTRY_PATH), default_timeout=30).run()
     err_text = "\n".join(e.value for e in app.error)
     assert "Refusing to start portal on store path" in err_text
+    assert "portal_prepare.py" in err_text
+
+
+def test_app_refuses_unset_or_default_knowledge_store(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
+    monkeypatch.setenv("PORTAL_STORAGE_ROOT", str(tmp_path / "portal-demo"))
+    monkeypatch.delenv("FACTORY_MEMORY_STORAGE", raising=False)
+    app = AppTest.from_file(str(ENTRY_PATH), default_timeout=30).run()
+    err_text = "\n".join(e.value for e in app.error)
+    assert "portal_prepare.py" in err_text
 
 
 def test_login_and_role_based_navigation(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     portal_root = tmp_path / "portal-demo"
+    portal_store = tmp_path / "portal-store"
     monkeypatch.setenv("PORTAL_STORAGE_ROOT", str(portal_root))
+    monkeypatch.setenv("FACTORY_MEMORY_STORAGE", str(portal_store))
     conn = get_portal_db(storage_root=portal_root)
     try:
         ensure_schema(conn)

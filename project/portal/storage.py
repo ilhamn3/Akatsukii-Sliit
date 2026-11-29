@@ -78,3 +78,49 @@ def get_portal_storage_root(storage_root: Optional[Path | str] = None) -> Path:
 def portal_db_path(storage_root: Optional[Path | str] = None) -> Path:
     """Return the validated path to `portal.sqlite3` under the portal storage root."""
     return get_portal_storage_root(storage_root) / "portal.sqlite3"
+
+
+def validate_portal_knowledge_store(
+    store_root: Optional[Path | str] = None,
+    *,
+    portal_root: Optional[Path | str] = None,
+) -> Path:
+    """Validate that FACTORY_MEMORY_STORAGE is explicitly set to an isolated portal store.
+
+    Refuses to start if unset, if it overlaps `.local-data/store`,
+    `FACTORY_MEMORY_BENCHMARK_STORE`, `.factory_memory`, or the portal root.
+    """
+    if store_root is None:
+        env_val = os.getenv("FACTORY_MEMORY_STORAGE", "").strip()
+        if not env_val:
+            raise StorageGuardError(
+                "FACTORY_MEMORY_STORAGE is not set. Run `python scripts/portal_prepare.py` "
+                "to prepare an isolated portal store and export FACTORY_MEMORY_STORAGE."
+            )
+        candidate = Path(env_val)
+    else:
+        candidate = Path(store_root)
+
+    if not candidate.is_absolute():
+        candidate = ROOT / candidate
+
+    forbidden: list[Path] = [DEFAULT_BENCHMARK_STORE, DEFAULT_KNOWLEDGE_STORE]
+    extra_bench = os.getenv("FACTORY_MEMORY_BENCHMARK_STORE")
+    if extra_bench:
+        forbidden.append(Path(extra_bench))
+
+    resolved_portal = validate_portal_storage_root(portal_root) if portal_root is not None else validate_portal_storage_root()
+    forbidden.append(resolved_portal)
+
+    for forb in forbidden:
+        forb_path = Path(forb)
+        if not forb_path.is_absolute():
+            forb_path = ROOT / forb_path
+        if _paths_overlap(candidate, forb_path):
+            raise StorageGuardError(
+                f"Refusing to start portal: FACTORY_MEMORY_STORAGE ({candidate.resolve()}) "
+                f"overlaps forbidden path ({forb_path.resolve()}). "
+                "Run `python scripts/portal_prepare.py` to create a separate portal store."
+            )
+
+    return candidate.resolve()
