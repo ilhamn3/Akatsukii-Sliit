@@ -100,12 +100,12 @@ def assert_knowledge_path_allowed(path: Path | str) -> None:
     if folder.name == "store" and folder.parent.name == ".local-data":
         raise StorageGuardError(
             f"Refusing to use the benchmark store from the portal: {folder}. "
-            "Run `python scripts/portal_prepare.py` to create a separate portal store.")
+            "Run `python scripts/setup_portal_demo.py` (see the README Portal section) to create a separate portal store.")
     for blocked in _forbidden_knowledge_roots():
         if _paths_overlap(folder, blocked):
             raise StorageGuardError(
                 f"Refusing to use {folder} from the portal (overlaps {blocked.resolve()}). "
-                "Run `python scripts/portal_prepare.py` to create a separate portal store.")
+                "Run `python scripts/setup_portal_demo.py` (see the README Portal section) to create a separate portal store.")
 
 
 def validate_portal_knowledge_store(
@@ -125,8 +125,8 @@ def validate_portal_knowledge_store(
         env_val = os.getenv("FACTORY_MEMORY_STORAGE", "").strip()
         if not env_val:
             raise StorageGuardError(
-                "FACTORY_MEMORY_STORAGE is not set. Run `python scripts/portal_prepare.py` "
-                "to prepare an isolated portal store and export FACTORY_MEMORY_STORAGE."
+                "FACTORY_MEMORY_STORAGE is not set. Run `python scripts/setup_portal_demo.py` "
+                "(see the README Portal section) to prepare an isolated portal store and export FACTORY_MEMORY_STORAGE."
             )
         candidate = Path(env_val)
     else:
@@ -151,7 +151,7 @@ def validate_portal_knowledge_store(
             raise StorageGuardError(
                 f"Refusing to start portal: FACTORY_MEMORY_STORAGE ({candidate.resolve()}) "
                 f"overlaps forbidden path ({forb_path.resolve()}). "
-                "Run `python scripts/portal_prepare.py` to create a separate portal store."
+                "Run `python scripts/setup_portal_demo.py` (see the README Portal section) to create a separate portal store."
             )
 
     # KnowledgeStore and ReviewQueue live at <root>/store and <root>/review.

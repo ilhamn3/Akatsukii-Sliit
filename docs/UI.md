@@ -8,13 +8,17 @@ account, lockout after failed attempts. Not production identity management.
 
 ### Starting it
 
-```bash
-python scripts/portal_prepare.py
+```powershell
+# choose your own demo usernames and passwords; they are never committed or printed
+$env:PORTAL_ADMIN_USER = "demo_admin";            $env:PORTAL_ADMIN_PASSWORD = "<choose one>"
+$env:PORTAL_DEMO_REVIEWER_USER = "demo_reviewer"; $env:PORTAL_DEMO_REVIEWER_PASSWORD = "<choose one>"
+$env:PORTAL_DEMO_WORKER_USER = "demo_worker";     $env:PORTAL_DEMO_WORKER_PASSWORD = "<choose one>"
+python scripts/setup_portal_demo.py
 # then export PORTAL_STORAGE_ROOT and FACTORY_MEMORY_STORAGE as printed, and:
 streamlit run project/ui/app.py
 ```
 
-Two folders, both git-ignored (`.local-data/portal-*`): `.local-data/portal-store` is the isolated knowledge store copy the portal reads and approves into (`FACTORY_MEMORY_STORAGE`), and `.local-data/portal-demo` holds `portal.sqlite3` (`PORTAL_STORAGE_ROOT`: accounts, chat log, feedback, submissions, claims, issue reports, escalation decisions, portal audit). The portal **refuses to start** if `FACTORY_MEMORY_STORAGE` is unset or if either path overlaps `.local-data/store`, `FACTORY_MEMORY_BENCHMARK_STORE`, or `.factory_memory`. *(See `scripts/setup_portal_demo.py` for the alternative env-var-seeded demo script.)* A `.local-data/store` folder outside the repository (where `.local-data` sits beside it) is refused too. Chat, Knowledge Search and the review pages all read the knowledge store, and every read writes an audit row there. A signed-in account is re-read on every page load, so deactivating it or changing its role applies at once.
+Two folders, both git-ignored (`.local-data/portal-*`): `.local-data/portal-store` is the isolated knowledge store built from `project/data/expanded/n400` that the portal reads and approves into (`FACTORY_MEMORY_STORAGE`), and `.local-data/portal-demo` holds `portal.sqlite3` (`PORTAL_STORAGE_ROOT`: accounts, chat log, feedback, submissions, claims, issue reports, escalation decisions, portal audit). The portal **refuses to start** if `FACTORY_MEMORY_STORAGE` is unset or if either path overlaps `.local-data/store`, `FACTORY_MEMORY_BENCHMARK_STORE`, or `.factory_memory`. A `.local-data/store` folder outside the repository (where `.local-data` sits beside it) is refused too. Chat, Knowledge Search and the review pages all read the knowledge store, and every read writes an audit row there. A signed-in account is re-read on every page load, so deactivating it or changing its role applies at once.
 
 **Portal data never changes retrieval.** Feedback, repair outcomes, issue reports and escalation
 decisions are stored for human review only; the KnowledgeStore, retrieval and the benchmark
@@ -113,7 +117,7 @@ Three fixed roles; per-user permission editing was rejected. **Admin has no appr
 | Trace Viewer; Admin Dashboard (read-only metrics, agent and safety headlines, consistency check); Users & Roles; Agent & Safety Monitor; Audit Log; Settings (read-only) | Implemented |
 | Knowledge Search, Approved Knowledge, My Reports, Issues & Escalations | Implemented |
 | Worker Dashboard (recent chats, submission status and new decisions, open reports, quick links), Reviewer Dashboard (queue and decision numbers, my claims, recent decisions), Roadmap | Implemented |
-| Demo data and accounts scripts (`scripts/setup_portal_demo.py` loads the n400 episodes; `scripts/portal_prepare.py` copies an existing store) | Implemented |
+| Demo data and accounts script (`scripts/setup_portal_demo.py`, loads the n400 episodes) | Implemented |
 | Worker text submissions (Submit Knowledge) and My Submissions; reviewer claiming, self-approval block, full-field correction, Review History, reviewer workload | Implemented (`services/submissions.py`, `services/review.py`, #79, #80) |
 | End-to-end vertical slice tests (`tests/portal/test_vertical_slice.py`: submit, claim, correct, approve, Pipeline B cites the new record, audit log, benchmark store untouched, Admin opens the run in the Trace Viewer) and RBAC matrix / zero-exemption AST import tests (`tests/portal/test_role_matrix.py`, `tests/portal/test_no_direct_store_imports.py`) | Implemented (`FakeLLM`, isolated temp store & portal DB) |
 | Audio submission in the portal | Planned (first to cut if time runs out) |

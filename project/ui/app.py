@@ -148,7 +148,7 @@ def main() -> None:
         validate_portal_knowledge_store(portal_root=storage_root)
     except StorageGuardError as exc:
         _hide_page_list()
-        st.error(f"{exc} (Run `python scripts/portal_prepare.py` first.)")
+        st.error(f"{exc} Run python scripts/setup_portal_demo.py first (see the README Portal section).")
         st.stop()
         return
 
