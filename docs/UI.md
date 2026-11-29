@@ -93,7 +93,44 @@ Benchmark results cover machine-type queries only. Asset-scoped queries were not
 the portal makes no accuracy claim for them.
 
 Step-by-step demo for the video and the finale: [PORTAL_DEMO_SCRIPT.md](PORTAL_DEMO_SCRIPT.md).
-Screenshots of the portal pages will be added once the pages are captured from a running portal.
+
+### Screenshots (knowledge, reports and escalations)
+
+Captured on 29 Nov 2026 with Playwright (installed Edge, 1280×860) against the portal running
+locally from `portal/main`, on the 400-record demo store from `scripts/setup_portal_demo.py`.
+**How the data was made:** test accounts created for the capture; the two chat answers come from
+the real Pipeline B with `FACTORY_FAKE_LLM=1` (canned wording, real retrieval and safety steps);
+the two reports were **written as examples for the screenshots**, not real user complaints; the
+two escalation tickets are real records from `logs/escalations.jsonl` (26 Nov). No reviewer had
+approved a record yet, so every record shows the seeded synthetic badge.
+
+**Knowledge Search** (Worker): symptom search ranked by similarity, with a badge on each record.
+
+![Knowledge Search](screenshots/portal_knowledge_search.png)
+
+**My Reports** (Worker): report a recent answer as unsafe or incorrect, and follow its status.
+
+![My Reports](screenshots/portal_my_reports.png)
+
+**Issues & Escalations, issue reports** (Reviewer): unsafe reports first, with the answer the
+Worker saw (safety-control steps first) and a reason required to close.
+
+![Issues & Escalations: reports](screenshots/portal_issues.png)
+
+**Issues & Escalations, escalation tickets** (Reviewer): the same ticket ID appears twice with
+different timestamps, so each occurrence gets its own decision.
+
+![Issues & Escalations: escalation tickets](screenshots/portal_escalations.png)
+
+**Approved Knowledge** (Reviewer): defaults to reviewer-approved records; none exist yet, and the
+page says so instead of showing seeded data as approved.
+
+![Approved Knowledge, no approved records yet](screenshots/portal_approved_knowledge_empty.png)
+
+**Approved Knowledge, record provenance** (Reviewer, Provenance set to "(any)"): capture ID,
+source SHA-256, reviewer-corrected fields and the evidence quotes behind each field.
+
+![Approved Knowledge: provenance](screenshots/portal_approved_knowledge_provenance.png)
 
 ## Pages before the portal (`main`)
 
