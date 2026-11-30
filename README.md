@@ -364,4 +364,4 @@ Every AI model, service and AI coding assistant used is declared in
 Developed for the Innodata AI Catalyst '26 University Track.
 
 
-Demo video: https://youtu.be/76MdBmL-BE0
+Demo video:https://www.youtube.com/watch?v=YVCrZgsWccc
